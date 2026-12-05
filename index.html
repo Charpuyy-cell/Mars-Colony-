@@ -302,6 +302,12 @@ function heightAt(x, z) {
 
 let SYNC_OFFSET = 0; // selisih jam server (diisi saat masuk room): semua pemain memakai waktu yang sama tanpa data baru di database
 const LIGHT_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c9 }); // lampu modul bersama: redup di siang hari, terang di malam hari
+const LAMP_MAT = new THREE.MeshBasicMaterial({ color: 0x2a2620 }), BEACON_MAT = new THREE.MeshBasicMaterial({ color: 0x38100c }), RED_MAT = new THREE.MeshBasicMaterial({ color: 0x551010 });
+const POOL_MAT = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: false });
+const HALO_MAT = new THREE.MeshBasicMaterial({ color: 0xff4a30, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false });
+const BT = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ color: 0x1c2a2a })); // 4 batang indikator isi baterai
+const SH = { LAMP: LAMP_MAT, BEACON: BEACON_MAT, RED: RED_MAT, POOL: POOL_MAT, HALO: HALO_MAT, BT0: BT[0], BT1: BT[1], BT2: BT[2], BT3: BT[3] }; // dipilih lewat warna bertipe string pada parts
+const BAT_CAP = 100; // tiap Battery Storage menambah kapasitas maksimum energi koloni
 function createWorld(scene) {
   scene.fog = new THREE.Fog(0xe09a6e, 45, 200); // warna kabut = warna cakrawala langit agar menyatu
   const skyU = { uTop: { value: new THREE.Color(0x574566) }, uMid: { value: new THREE.Color(0xc28561) }, uHor: { value: new THREE.Color(0xe09a6e) }, uRg: { value: new THREE.Color(0x805242) }, uSun: { value: new THREE.Vector3(.52, .78, .35) }, uHalo: { value: 1 }, uStar: { value: 0 } };
@@ -469,6 +475,10 @@ function createWorld(scene) {
     const g = sst(0, .3, e); disc.visible = e > -.07; disc.material.color.setRGB(1, .5 + .44 * g, .25 + .57 * g); disc.scale.setScalar(1 + .35 * (1 - g)); earth.visible = E.star > .35;
     const L = .2 + .8 * sst(-.12, .35, e); dustU.uL.value.setRGB(L, L * .97, L * (1 + .15 * (1 - L)));
     LIGHT_MAT.color.setRGB(.55 + .45 * night, .53 + .415 * night, .46 + .33 * night); // lampu bangunan: redup siang, terang malam
+    LAMP_MAT.color.setRGB(.16 + .84 * night, .14 + .72 * night, .11 + .45 * night); POOL_MAT.opacity = .3 * night; POOL_MAT.visible = night > .03; // Lampu Area: hanya menyala malam
+    const bk = (Date.now() + SYNC_OFFSET) % 1400 < 300; // Navigation Beacon: berkedip terus, siang dan malam, sama untuk semua pemain (jam server); halo lebih kuat saat malam
+    BEACON_MAT.color.setRGB(bk ? 1 : .22, bk ? .22 : .05, bk ? .14 : .04); HALO_MAT.opacity = bk ? .32 + .25 * night : 0; HALO_MAT.visible = bk;
+    RED_MAT.color.setRGB(.35 + .65 * night, .06, .05); // lampu merah menara komunikasi
   }
   env();
   return { sun, colliders, solar, setFx(name) { dg.setDrawRange(0, DUST_N[name] || DUST_N.Medium); }, reshape() { chunks.forEach((ch) => fill(ch.mesh.geometry)); },
@@ -860,8 +870,19 @@ CAT.push({ id: 'reactor', n: 'Reaktor mini', g: 'Eksterior', kind: 'free', cost:
 CAT.push({ id: 'miner', n: 'Mesin tambang', g: 'Peralatan', kind: 'free', cost: [14, 4, 0, 8, 8], parts: [[1.4, .5, 1.4, 0, .25, 0, 0x5a626b], [.6, 1.4, .6, 0, 1.2, 0, 0xe2873c], [.3, .6, .3, 0, .3, 0, 0x9aa3ab]] });
 CAT.push({ id: 'wgen', n: 'Generator air', g: 'Peralatan', kind: 'free', cost: [6, 2, 2, 2, 3], parts: [[1, 1.5, 1, 0, .75, 0, 0x8fb8d8], [.6, .3, .05, 0, 1.1, .52, 0x4ad8e6]] });
 CAT.push({ id: 'rover', n: 'Rover surya', g: 'Kendaraan', kind: 'free', cost: [40, 20, 10, 20, 30], parts: [[2, .55, 3.2, 0, .85, 0, 0xd8dde2], [1.6, .6, 1.3, 0, 1.4, -.2, 0xd8dde2], [2.4, .06, 2, 0, 1.78, -.2, 0x1d3b6e]] });
+CAT.push({ id: 'battery', n: 'Battery Storage', g: 'Penyimpanan', kind: 'free', cost: [4, 0, 0, 4, 6], parts: [[1.4, .9, 1, 0, .57, 0, 0x2f5a66], [1.5, .12, 1.1, 0, .06, 0, 0x30363c], [1.44, .06, 1.04, 0, 1.05, 0, 0x3b7a8a],
+  [.16, .14, .16, -.4, 1.15, 0, 0xb87333, 'c'], [.16, .14, .16, .4, 1.15, 0, 0x9aa3ab, 'c'], [.9, .5, .04, 0, .6, .51, 0x1c2024], [.14, .34, .02, -.3, .6, .54, 'BT0'], [.14, .34, .02, -.1, .6, .54, 'BT1'], [.14, .34, .02, .1, .6, .54, 'BT2'], [.14, .34, .02, .3, .6, .54, 'BT3']] });
+CAT.push({ id: 'alamp', n: 'Lampu Area', g: 'Eksterior', kind: 'free', cost: [2, 0, 1, 1, 2], parts: [[.14, 2.8, .14, 0, 1.4, 0, 0x6b747c, 'c'], [.5, .12, .5, 0, .06, 0, 0x3a4249, 'c'], [.5, .08, .08, .22, 2.78, 0, 0x6b747c], [.42, .16, .3, .45, 2.7, 0, 0x4a5560],
+  [.34, .06, .22, .45, 2.6, 0, 'LAMP'], [.7, .04, .45, -.14, 2.92, 0, 0x1d3b6e, null, 0, 0, .25], [.14, .2, .12, 0, 2.15, .1, 0x2a2f33], [6, .02, 6, .45, .03, 0, 'POOL', 'c']] });
+CAT.push({ id: 'comm', n: 'Communication Tower', g: 'Eksterior', kind: 'free', cost: [8, 0, 0, 2, 4], parts: [[1.2, .25, 1.2, 0, .125, 0, 0x4a5560], [.35, 3.2, .35, 0, 1.85, 0, 0xb8c0c7, 'c'], [.25, 2.4, .25, 0, 4.65, 0, 0xc9d0d6, 'c'], [.14, 1.6, .14, 0, 6.65, 0, 0xd8dde1, 'c'],
+  [1.6, .06, .06, 0, 3.2, 0, 0x9aa3ab], [1.2, .06, .06, 0, 5, 0, 0x9aa3ab, null, 0, .8, 0], [.9, .12, .9, .5, 4.4, .3, 0xe8edf1, 'c', 1.3, 0, 0], [.6, .1, .6, -.4, 5.4, -.2, 0xe8edf1, 'c', 1.3, 3.14, 0],
+  [.04, 1.2, .04, 0, 7.9, 0, 0xdddddd, 'c'], [.14, .14, .14, 0, 8.55, 0, 'RED', 's']] });
+CAT.push({ id: 'beacon', n: 'Navigation Beacon', g: 'Eksterior', kind: 'free', cost: [4, 0, 1, 2, 2], parts: [[.9, .2, .9, 0, .1, 0, 0x4a5560, 'c'], [.5, 1, .5, 0, .7, 0, 0xf0f0f0, 'c'], [.5, .8, .5, 0, 1.6, 0, 0xe2573c, 'c'], [.5, .8, .5, 0, 2.4, 0, 0xf0f0f0, 'c'], [.5, .6, .5, 0, 3.1, 0, 0xe2573c, 'c'],
+  [.7, .5, .7, 0, 3.6, 0, 0x2a2f33, 'c'], [.5, .5, .5, 0, 3.7, 0, 'BEACON', 's'], [1.6, 1.6, 1.6, 0, 3.7, 0, 'HALO', 's'], [.6, .1, .6, 0, 4.02, 0, 0x6b747c, 'c']] });
 CAT.forEach((c) => { if (['cable', 'opipe', 'wpipe'].includes(c.id)) { c.line = true; c.cost = [0, 0, 0, 0, 0]; } }); // jalur: gratis, ditarik titik ke titik
 const DESC = {
+  battery: 'Battery Storage: tiap unit menambah kapasitas maksimum energi koloni (+100). Menyimpan kelebihan listrik dari panel surya dan reaktor.', alamp: 'Lampu Area: menyala otomatis saat malam dengan panel surya mininya sendiri. Tanpa kabel.',
+  comm: 'Communication Tower: menara komunikasi dekoratif.', beacon: 'Navigation Beacon: menara penanda dengan lampu berkedip terus, siang dan malam. Tanpa listrik.',
   floor: 'Lantai 2x2 m, dasar ruangan.', wall: 'Dinding penyekat, dipasang di tepi sel lantai.', window: 'Dinding berjendela kaca untuk cahaya dan pemandangan.',
   door: 'Dinding dengan pintu.', roof: 'Atap penutup ruangan.', stairs: 'Tangga untuk naik ke level di atas.', glass: 'Panel kaca tembus pandang.',
   airlock: 'Ruang transisi udara, menahan oksigen saat keluar masuk.', opipe: 'Pipa oksigen. Gratis, tarik dari titik ke titik.',
@@ -935,7 +956,7 @@ function initBuilding(scene, camera, player, ui, world) {
   const pay = (s, k) => { s.cost.forEach((c, i) => { inv[i] -= k * c; }); hud(); };
   const geo = (w, h, d, o) => {
     const k = [w, h, d, o].join();
-    return geos[k] || (geos[k] = o === 'c' ? new THREE.CylinderGeometry(w / 2, w / 2, h, 16) : new THREE.BoxGeometry(w, h, d));
+    return geos[k] || (geos[k] = o === 'c' ? new THREE.CylinderGeometry(w / 2, w / 2, h, 16) : o === 's' ? new THREE.SphereGeometry(w / 2, 12, 8) : new THREE.BoxGeometry(w, h, d));
   };
   const geom = (k, f) => MG[k] || (MG[k] = f()), PI = Math.PI;
   const glassFx = (sh) => { // tepi kaca lebih terang (fresnel) supaya kubah terbaca jelas dan terasa futuristik
@@ -983,10 +1004,13 @@ function initBuilding(scene, camera, player, ui, world) {
   function makeObj(spec, color, gm) {
     if (spec.shape) return gen(spec, color, gm);
     const g = new THREE.Group();
-    spec.parts.forEach(([w, h, d, x, y, z, c, o], i) => {
-      const m = gm || new THREE.MeshStandardMaterial({ color: i === 0 && color ? color : c, roughness: .6, metalness: .15, transparent: o === 'g', opacity: o === 'g' ? .45 : 1 });
+    spec.parts.forEach(([w, h, d, x, y, z, c, o, rx, ry, rz], i) => {
+      const sh = typeof c === 'string' ? SH[c] : null; // warna string = material bersama (lampu, beacon, indikator)
+      if (gm && (c === 'POOL' || c === 'HALO')) return; // efek cahaya tidak ikut pada pratinjau
+      const m = gm || sh || new THREE.MeshStandardMaterial({ color: i === 0 && color ? color : c, roughness: .6, metalness: .15, transparent: o === 'g', opacity: o === 'g' ? .45 : 1 });
       const mesh = new THREE.Mesh(geo(w, h, d, o), m);
-      mesh.position.set(x, y, z); mesh.castShadow = mesh.receiveShadow = !gm; g.add(mesh);
+      mesh.position.set(x, y, z); if (rx || ry || rz) mesh.rotation.set(rx || 0, ry || 0, rz || 0);
+      mesh.castShadow = mesh.receiveShadow = !gm && !sh; if (c === 'POOL' || c === 'HALO') mesh.raycast = () => {}; g.add(mesh);
       if (i === 0) g.userData.main = mesh;
     });
     if (spec.id === 'cable' && !gm) { // kabel ditanam: badan di bawah tanah, penanda kuning hanya terlihat di mode bangun
@@ -1355,7 +1379,7 @@ const LEVELS = ['', 'basis bertahan hidup', 'permukiman kecil'];
 
 function initColony(build, ui) {
   const st = { o: 100, w: 100, e: 50, f: 100, h: 100 }, rate = { o: 0, w: 0, e: 0, f: 0, h: 0 }, rows = {}, warned = {};
-  let level = 1, cap = 100, t1 = 0, t2 = 0, c = {}, guest = false, curEff = 1, faintFn = null;
+  let level = 1, cap = 100, ecap = 100, ledKey = -1, t1 = 0, t2 = 0, c = {}, guest = false, curEff = 1, faintFn = null;
   const guestSim = { e: 50, eff: 1 }; // guest: energi dan efisiensi dari simulasi host
   NEEDS.forEach(([k, n, col]) => {
     const d = document.createElement('div');
@@ -1370,7 +1394,7 @@ function initColony(build, ui) {
       const k = it.type.startsWith('dome') ? 'dome' : it.type; c[k] = (c[k] || 0) + 1;
       if (!it.store && (it.type === 'tank' || it.type === 'crate' || it.type === 'green')) it.store = it.type === 'crate' ? { m: [0, 0, 0, 0, 0] } : it.type === 'tank' ? { w: 25 } : { f: 0 }; // isi awal
     }
-    cap = 100;
+    cap = 100; ecap = 100 + BAT_CAP * (c.battery || 0); // tiap Battery Storage menambah kapasitas energi
   }
   let sealed = false, hasAir = false;
   const CAPS = { tank: ['w', 100], green: ['f', 20] };
@@ -1415,7 +1439,7 @@ function initColony(build, ui) {
     for (const tk of tanks) { const x = Math.min(tk.store.w || 0, rem); tk.store.w = (tk.store.w || 0) - x; rem -= x; }
     nx.w -= useW;
     st.w = tanks.length ? tanks.reduce((s, tk) => s + (tk.store.w || 0), 0) : Math.max(0, st.w - rem); // tanpa tangki: cadangan awal
-    for (const k of ['o', 'f', 'e']) st[k] = Math.min(100, Math.max(0, st[k] + nx[k] * dt));
+    for (const k of ['o', 'f', 'e']) st[k] = Math.min(k === 'e' ? ecap : 100, Math.max(0, st[k] + nx[k] * dt));
     for (const k of ['o', 'w', 'e', 'f']) rate[k] = nx[k];
     curEff = eff; vitals(dt);
   }
@@ -1432,7 +1456,7 @@ function initColony(build, ui) {
     const refill = REFILL * (1 + .5 * (UPG.ogen || 0)) * guestSim.eff, no = sealed ? (hasAir ? refill : 0) : -USE.o;
     st.o = clamp100(st.o + no * dt); st.f = clamp100(st.f - USE.f * dt);
     const tanks = build.items.filter((i) => i.type === 'tank');
-    st.w = tanks.reduce((s, tk) => s + ((tk.store && tk.store.w) || 0), 0); st.e = guestSim.e;
+    st.w = tanks.reduce((s, tk) => s + ((tk.store && tk.store.w) || 0), 0); st.e = guestSim.e / 100 * ecap; // simulasi host dikirim sebagai persen kapasitas (batas Rules 0-100)
     rate.o = no; rate.f = -USE.f; rate.w = 0; rate.e = 0;
     vitals(dt);
   }
@@ -1452,8 +1476,10 @@ function initColony(build, ui) {
     list();
   }
   function show() {
+    const pe = st.e / ecap, lit = [0, 1, 2, 3].map((i) => pe > i * .25 + .02), lk = lit.filter(Boolean).length * 2 + (pe < .2 ? 1 : 0); // indikator isi pada Battery Storage
+    if (lk !== ledKey) { ledKey = lk; BT.forEach((m, i) => m.color.setHex(lit[i] ? (pe < .2 ? 0xff5a4a : 0x5ee6d0) : 0x1c2a2a)); }
     for (const [k, n] of NEEDS) {
-      const r = rows[k], cp = k === 'w' ? Math.max(100, 100 * (c.tank || 0)) : 100, low = st[k] < cp * .15;
+      const r = rows[k], cp = k === 'w' ? Math.max(100, 100 * (c.tank || 0)) : k === 'e' ? ecap : 100, low = st[k] < cp * .15;
       r.children[1].textContent = String(Math.round(st[k])); r.title = `${rate[k] >= 0 ? '+' : ''}${rate[k].toFixed(1)} per detik`;
       r.children[2].style.width = Math.min(100, st[k] / cp * 100) + '%';
       r.classList.toggle('low', low);
@@ -1462,11 +1488,11 @@ function initColony(build, ui) {
   }
   count(); show();
   return { info: () => ({ st, rate, cap }), eat: (v) => { st.f = Math.min(100, st.f + v); },
-    state: () => ({ st: { o: st.o, w: st.w, e: st.e, f: st.f }, level }),
+    state: () => ({ st: { o: st.o, w: st.w, e: Math.round(st.e / ecap * 1000) / 10, f: st.f }, level }), // energi disimpan sebagai persen kapasitas
     heal: (v) => { st.h = Math.min(100, st.h + v); }, onFaint: (f) => { faintFn = f; }, guest: (on) => { guest = !!on; },
     simulate: (s) => { if (!s) return; if (isFinite(s.e)) guestSim.e = s.e; if (isFinite(s.eff)) guestSim.eff = s.eff; if (s.lv >= 1 && s.lv !== level) { level = s.lv; $('lvTxt').textContent = `Level ${level}, ${LEVELS[level] || ''}`; } },
-    sim: () => ({ e: Math.round(st.e * 10) / 10, eff: Math.round(curEff * 100) / 100, lv: level }),
-    load: (s) => { Object.assign(st, s.st); if (!(s.st && typeof s.st.h === 'number')) st.h = 100; level = s.level; $('lvTxt').textContent = `Level ${level}, ${LEVELS[level]}`; }, inside: (v, air) => { sealed = v; hasAir = !!air; }, update(dt) {
+    sim: () => ({ e: Math.round(st.e / ecap * 1000) / 10, eff: Math.round(curEff * 100) / 100, lv: level }),
+    load: (s) => { Object.assign(st, s.st); if (s.st && isFinite(s.st.e)) { count(); st.e = Math.min(ecap, s.st.e / 100 * ecap); } if (!(s.st && typeof s.st.h === 'number')) st.h = 100; level = s.level; $('lvTxt').textContent = `Level ${level}, ${LEVELS[level]}`; }, inside: (v, air) => { sealed = v; hasAir = !!air; }, update(dt) {
     count(); step(dt);
     if ((t1 += dt) > .25) { t1 = 0; show(); }
     if ((t2 += dt) > 1) { t2 = 0; if (!guest) { link(); check(); } }
