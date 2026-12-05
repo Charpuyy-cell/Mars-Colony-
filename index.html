@@ -590,17 +590,18 @@ function mergeParts(parts) { // gabungkan banyak bentuk menjadi satu geometri be
   bg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); bg.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); bg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
   bg.computeBoundingSphere(); return bg;
 }
+const AS = .885, H0 = .89; // astronaut: skala badan dan tinggi pinggul rig; tinggi total (helm) = (H0 + .71 + .54 * .8) * AS = 1,8 m
 function buildAstronaut(sc) { // sc = warna utama baju. Tulang: hip > torso > neck(head) / arms > elbows > hands(grip); hip > legs > knees > ankles
   const WH = 0xf1f4f6, JT = 0x4d565e, DK = 0x2a3036, GR = 0x8d949b, GL = 0xcfd6db, OR = 0xe2873c, TL = 0x5ee6d0, BT = 0x30363c;
   const G = () => new THREE.Group(), mk = (parts, m, par, cast = true) => { const me = new THREE.Mesh(mergeParts(parts), m); me.castShadow = cast; par.add(me); return me; };
-  const root = G(), hip = G(), torso = G(), neck = G(); hip.position.y = .8; neck.position.y = .71; root.add(hip); hip.add(torso); torso.add(neck);
+  const root = G(), body = G(), hip = G(), torso = G(), neck = G(); body.scale.setScalar(AS); hip.position.y = H0; neck.position.y = .71; root.add(body); body.add(hip); hip.add(torso); torso.add(neck); // root = pengali animasi (naik rover), body = skala tetap
   mk([P(BX(.5, .2, .36), sc), P(BX(.46, .16, .34), JT, 0, .14, 0), P(BX(.62, .44, .42), sc, 0, .43, 0), P(BX(.63, .05, .43), OR, 0, .24, 0), P(BX(.78, .13, .4), sc, 0, .64, 0),
     P(CYL(.17, .2, .1, 10), JT, 0, .72, 0), P(BX(.32, .2, .07), DK, 0, .46, .23), P(BX(.11, .11, .02), OR, -.2, .55, .215),
     P(BX(.5, .58, .22), GR, 0, .42, -.3), P(BX(.44, .12, .2), JT, 0, .74, -.3), P(CYL(.085, .085, .5, 8), GL, -.14, .46, -.46), P(CYL(.085, .085, .5, 8), GL, .14, .46, -.46),
     P(SPH(.085, 8, 5), GL, -.14, .71, -.46, 0, 0, 0, 1, .6, 1), P(SPH(.085, 8, 5), GL, .14, .71, -.46, 0, 0, 0, 1, .6, 1), P(CYL(.012, .012, .3, 4), DK, .18, .95, -.4)], AST_BODY, torso);
   mk([P(BX(.05, .05, .03), OR, -.09, .5, .27), P(BX(.05, .05, .03), TL, 0, .5, .27), P(BX(.05, .05, .03), 0xff4a3a, .09, .5, .27), P(BX(.2, .05, .03), TL, 0, .4, .27),
     P(BX(.3, .04, .012), TL, 0, .52, -.415), P(BX(.04, .04, .012), OR, .12, .6, -.415), P(SPH(.025, 6, 4), OR, .18, 1.1, -.4)], AST_GLOW, torso, false);
-  const head = G(); neck.add(head);
+  const head = G(); head.scale.setScalar(.8); neck.add(head); // helm ~0,42 m: lebih proporsional dengan badan
   mk([P(CYL(.2, .23, .1, 12), JT), P(SPH(.3, 14, 10), WH, 0, .24, 0), P(BX(.2, .12, .08), JT, 0, .2, -.3), P(SPH(.06, 6, 4), DK, -.3, .22, 0), P(SPH(.06, 6, 4), DK, .3, .22, 0),
     P(BX(.07, .05, .06), DK, -.26, .36, .1), P(BX(.07, .05, .06), DK, .26, .36, .1)], AST_BODY, head);
   mk([P(SPH(.24, 16, 12), 0xffffff, 0, .24, .14, 0, 0, 0, 1, .85, .75)], AST_VISOR, head, false);
@@ -608,9 +609,9 @@ function buildAstronaut(sc) { // sc = warna utama baju. Tulang: hip > torso > ne
   const legs = [], knees = [], ankles = [], arms = [], elbows = [], hands = [];
   for (let i = 0; i < 2; i++) {
     const sd = i ? 1 : -1, leg = G(), knee = G(), ank = G();
-    leg.position.set(sd * .15, 0, 0); knee.position.y = -.4; ank.position.y = -.3; hip.add(leg); leg.add(knee); knee.add(ank);
-    mk([P(BX(.24, .4, .26), sc, 0, -.2, 0), P(BX(.26, .06, .28), JT, 0, -.02, 0), P(BX(.25, .04, .27), OR, 0, -.36, 0)], AST_BODY, leg);
-    mk([P(BX(.22, .1, .08), JT, 0, 0, .13), P(BX(.22, .3, .24), sc, 0, -.15, 0), P(BX(.23, .05, .25), JT, 0, -.26, 0)], AST_BODY, knee);
+    leg.position.set(sd * .15, 0, 0); knee.position.y = -.45; ank.position.y = -.34; hip.add(leg); leg.add(knee); knee.add(ank);
+    mk([P(BX(.24, .45, .26), sc, 0, -.225, 0), P(BX(.26, .06, .28), JT, 0, -.02, 0), P(BX(.25, .04, .27), OR, 0, -.41, 0)], AST_BODY, leg);
+    mk([P(BX(.22, .1, .08), JT, 0, 0, .13), P(BX(.22, .34, .24), sc, 0, -.17, 0), P(BX(.23, .05, .25), JT, 0, -.3, 0)], AST_BODY, knee);
     mk([P(BX(.25, .14, .4), BT, 0, -.03, .07), P(BX(.27, .04, .42), DK, 0, -.08, .07), P(BX(.24, .1, .24), JT, 0, .06, 0), P(BX(.23, .08, .1), JT, 0, -.02, .25)], AST_BODY, ank);
     legs.push(leg); knees.push(knee); ankles.push(ank);
     const arm = G(), elb = G(), hand = G();
@@ -621,7 +622,7 @@ function buildAstronaut(sc) { // sc = warna utama baju. Tulang: hip > torso > ne
     arms.push(arm); elbows.push(elb); hands.push(hand);
   }
   const grip = G(); hands[1].add(grip); // tempat alat dipegang (tangan kanan)
-  return { root, hip, torso, neck, head, legs, knees, ankles, arms, elbows, hands, grip,
+  return { root, hip, torso, neck, head, legs, knees, ankles, arms, elbows, hands, grip, h0: H0,
     s: { t: 0, sp: 0, ph: 0, air: 0, asc: 0, lastVy: 0, wasG: true, jt: 0, land: 0, landT: 0, mw: 0, hw: 0, lean: 0, roll: 0, em: null } };
 }
 
@@ -707,7 +708,7 @@ function animateAstro(R, dt, d) { // d: { sp (m/dtk), grounded, vy, turn, held, 
       }
     }
   }
-  R.hip.position.y = .8 + hipY; R.hip.rotation.set(0, pelvis, T.sin(s.t * .6) * .012 * idle);
+  R.hip.position.y = R.h0 + hipY; R.hip.rotation.set(0, pelvis, T.sin(s.t * .6) * .012 * idle);
   R.torso.rotation.set(lean, twist, s.roll); R.torso.scale.y = 1 + br * .012 * idle;
   R.head.rotation.set(headX, headY, headZ);
   for (let i = 0; i < 2; i++) {
@@ -741,7 +742,7 @@ class Player {
     const o = this.obj, b = this.bd;
     if (b) {
       b.t += dt; const u = Math.min(b.t / b.d, 1), e = sm01(u);
-      o.position.set(b.x + (r.x - b.x) * e, b.y + (r.y + .6 - b.y) * e + Math.sin(Math.PI * u) * .6, b.z + (r.z - b.z) * e);
+      o.position.set(b.x + (r.x - b.x) * e, b.y + (r.y + .6 * RS - b.y) * e + Math.sin(Math.PI * u) * .6, b.z + (r.z - b.z) * e);
       o.rotation.y += wrapA(r.hd - o.rotation.y) * Math.min(1, dt * 12);
       animateAstro(this.rig, dt, { sp: 0, grounded: false, vy: u < .45 ? 3 : -3, held: this.held, mk: -1 });
       this.rig.root.scale.setScalar(1 - sm01((u - .6) / .4) * .9);
@@ -785,7 +786,7 @@ class Player {
 
     animateAstro(this.rig, dt, { sp: spd, grounded: above < .14 && vyN < 2, vy: vyN, turn: dt > 1e-4 ? wrapA(o.y - ry0) / dt : 0, held: this.held, mk: this.mineK, look: this.pitch - .35 });
 
-    const D = 7, cp = Math.cos(this.pitch), ty = p.y + 1.5, cam = this.cam; // kamera orbit di belakang
+    const D = 7, cp = Math.cos(this.pitch), ty = p.y + 1.35, cam = this.cam; // kamera orbit di belakang
     cam.position.set(p.x + Math.sin(this.yaw) * cp * D, ty + Math.sin(this.pitch) * D, p.z + Math.cos(this.yaw) * cp * D);
     cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + .7);
     cam.lookAt(p.x, ty, p.z);
@@ -879,6 +880,9 @@ CAT.push({ id: 'comm', n: 'Communication Tower', g: 'Eksterior', kind: 'free', c
   [.04, 1.2, .04, 0, 7.9, 0, 0xdddddd, 'c'], [.14, .14, .14, 0, 8.55, 0, 'RED', 's']] });
 CAT.push({ id: 'beacon', n: 'Navigation Beacon', g: 'Eksterior', kind: 'free', cost: [4, 0, 1, 2, 2], parts: [[.9, .2, .9, 0, .1, 0, 0x4a5560, 'c'], [.5, 1, .5, 0, .7, 0, 0xf0f0f0, 'c'], [.5, .8, .5, 0, 1.6, 0, 0xe2573c, 'c'], [.5, .8, .5, 0, 2.4, 0, 0xf0f0f0, 'c'], [.5, .6, .5, 0, 3.1, 0, 0xe2573c, 'c'],
   [.7, .5, .7, 0, 3.6, 0, 0x2a2f33, 'c'], [.5, .5, .5, 0, 3.7, 0, 'BEACON', 's'], [1.6, 1.6, 1.6, 0, 3.7, 0, 'HALO', 's'], [.6, .1, .6, 0, 4.02, 0, 0x6b747c, 'c']] });
+const RS = .9; // rover: skala seragam (badan 1,8 x 2,9 m, tinggi 1,6 m, sekelas rover bulan); semua jarak rover di bawah mengikuti nilai ini
+const SCALE = { ogen: [.85, .9], wgen: [.85, .9], tank: [.85, .95], bench: [.9, .95], green: [.85, .9], med: [.85, 1.1], miner: [.85, .85], crate: [.85, .85], battery: [.8, .85], solar: [.85, 1.65], reactor: [.8, .95], alamp: [1.1, 1.35], comm: [1.4, 1.5], beacon: [1.4, 1.5], rover: [RS, RS] };
+CAT.forEach((c) => { const k = SCALE[c.id]; if (k) c.parts = c.parts.map((p) => { const q = p.slice(); q[0] *= k[0]; q[1] *= k[1]; q[2] *= k[0]; q[3] *= k[0]; q[4] *= k[1]; q[5] *= k[0]; return q; }); }); // skala realistis (1 unit = 1 m, astronaut 1,8 m); pratinjau dan objek terpasang memakai data yang sama
 CAT.forEach((c) => { if (['cable', 'opipe', 'wpipe'].includes(c.id)) { c.line = true; c.cost = [0, 0, 0, 0, 0]; } }); // jalur: gratis, ditarik titik ke titik
 const DESC = {
   battery: 'Battery Storage: tiap unit menambah kapasitas maksimum energi koloni (+100). Menyimpan kelebihan listrik dari panel surya dan reaktor.', alamp: 'Lampu Area: menyala otomatis saat malam dengan panel surya mininya sendiri. Tanpa kabel.',
@@ -1021,7 +1025,8 @@ function initBuilding(scene, camera, player, ui, world) {
     return g;
   }
   const setT = (o, x, z, lv, rot) => { o.position.set(x, lv * LV, z); o.rotation.y = rot * Math.PI / 2; };
-  const rad = (it) => it.spec.kind === 'mod' ? shapesOf(it.spec, it.x, it.z, it.rot).reduce((m, s) => Math.max(m, Math.hypot(s.x - it.x, s.z - it.z) + (s.c ? s.r : Math.hypot(s.hx, s.hz))), 0) : 2;
+  const fr = (s) => s.fr || (s.fr = s.parts.reduce((m, q) => (q[6] === 'POOL' || q[6] === 'HALO' ? m : Math.max(m, Math.abs(q[3]) + q[0] / 2, Math.abs(q[5]) + q[2] / 2)), .5)); // radius jejak objek bebas (bagian terlebar, tanpa efek cahaya): panel surya dan menara tidak saling menumpuk
+  const rad = (it) => it.spec.kind === 'mod' ? shapesOf(it.spec, it.x, it.z, it.rot).reduce((m, s) => Math.max(m, Math.hypot(s.x - it.x, s.z - it.z) + (s.c ? s.r : Math.hypot(s.hx, s.hz))), 0) : Math.max(2, fr(it.spec) + .8);
   const needTxt = (s) => s.cost.some((c) => c) ? s.cost.map((c, i) => c ? `${RES[i]} ${c}/${inv[i]}${inv[i] >= c ? '' : ' KURANG'}` : '').filter(Boolean).join(', ') + ' (butuh/punya)' : 'Gratis';
   const anchorM = new THREE.Mesh(new THREE.SphereGeometry(.25, 12, 8), new THREE.MeshBasicMaterial({ color: 0x5ee6d0, depthTest: false })); anchorM.visible = false; anchorM.renderOrder = 9; scene.add(anchorM);
   const autoRot = (a) => { const f = Math.floor, o = Math.round; return Math.hypot(a.x - (f(a.x / 2) * 2 + 1), a.z - o(a.z / 2) * 2) <= Math.hypot(a.x - o(a.x / 2) * 2, a.z - (f(a.z / 2) * 2 + 1)) ? 0 : 1; };
@@ -1044,7 +1049,7 @@ function initBuilding(scene, camera, player, ui, world) {
   };
   const key = (s, x, z, r) => `${s.kind}${s.l}|${x}|${z}|${s.kind === 'edge' ? r % 2 : 0}`;
   const clash = (s, x, z, r, lv) => s.kind === 'mod' ? modClash(s, x, z, r, lv) : items.some((o) => o.lv === lv &&
-    (s.kind === 'free' ? o.spec.kind === 'free' && Math.hypot(o.x - x, o.z - z) < 1.1 : key(o.spec, o.x, o.z, o.rot) === key(s, x, z, r)));
+    (s.kind === 'free' ? o.spec.kind === 'free' && Math.hypot(o.x - x, o.z - z) < Math.max(1.1, fr(s) + fr(o.spec) - .1) : key(o.spec, o.x, o.z, o.rot) === key(s, x, z, r)));
   const outside = () => false; // seluruh dunia boleh dibangun
   function modClash(s, x, z, r, lv) {
     const A = shapesOf(s, x, z, r);
@@ -1519,7 +1524,8 @@ function initPlay(scene, player, build, colony, ui) {
 
   // Resource di peta: batu (beliung), gundukan (sekop), puing (kapak). Tumbuh lagi setelah 60 detik.
   function mk(type) {
-    const g = new THREE.Group(), add = (geo, m, x, y, z, s) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (s) me.scale.set(s[0], s[1], s[2]); me.castShadow = true; g.add(me); return me; };
+    const g = new THREE.Group(), bd = new THREE.Group(), add = (geo, m, x, y, z, s) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); if (s) me.scale.set(s[0], s[1], s[2]); me.castShadow = true; bd.add(me); return me; };
+    g.add(bd); bd.scale.setScalar({ rock: .8, dune: .85, junk: 1 }[type] || 1); // skala dasar per jenis (g dipakai animasi kena pukul)
     if (type === 'rock') { add(new THREE.IcosahedronGeometry(1, 0), mat(0x5a3a34), 0, .5, 0, [1.1, .8, .9]); add(new THREE.ConeGeometry(.2, .6, 5), mat(0x8fdcff, { emissive: 0x2a5566 }), .5, 1, .2); }
     else if (type === 'dune') add(new THREE.SphereGeometry(1.4, 10, 6, 0, 2 * Math.PI, 0, Math.PI / 2), mat(0xc58a52), 0, 0, 0, [1, .45, 1]);
     else { add(new THREE.BoxGeometry(1.2, .5, .8), mat(0x8a949c, { metalness: .5 }), 0, .3, 0).rotation.y = .5; add(new THREE.BoxGeometry(.6, .4, .6), mat(0xd9702f), .4, .7, .1); }
@@ -1669,7 +1675,7 @@ function initPlay(scene, player, build, colony, ui) {
     const p = player.obj.position; let best = null, bd = 99;
     const test = (d, o) => { if (d < bd) { bd = d; best = o; } };
     nodes.forEach((n) => { if (n.hp > 0) test(Math.hypot(n.x - p.x, n.z - p.z) - 1, { k: 'node', n, label: NODE[n.type].act }); });
-    if (rover && !driving) test(Math.hypot(rover.x - p.x, rover.z - p.z) - 1.8, { k: 'rover', label: 'Naik rover' });
+    if (rover && !driving) test(Math.hypot(rover.x - p.x, rover.z - p.z) - 1.8 * RS, { k: 'rover', label: 'Naik rover' });
     doorG.children.forEach((m) => test(Math.hypot(m.userData.x - p.x, m.userData.z - p.z) - .5, { k: 'door', m, label: doors.get(m.userData.key) ? 'Tutup' : 'Buka' }));
     build.items.forEach((it) => { if (FACNAME[it.type]) test(Math.hypot(it.x - p.x, it.z - p.z) - 1, { k: 'fac', it, label: it.type === 'miner' ? 'Ambil hasil' : it.type === 'tank' ? 'Minum' : it.type === 'green' ? 'Panen' : it.type === 'crate' ? 'Simpan/Ambil' : 'Pakai' }); });
     return bd < 2.2 ? best : null;
@@ -1683,7 +1689,7 @@ function initPlay(scene, player, build, colony, ui) {
     ui.toast('+ ' + got.map((v, i) => (v ? `${v} ${RES[i]}` : '')).filter(Boolean).join(', '));
   }
   // Alat di tangan + animasi menambang + serpihan
-  const sw = { t: 0, n: null, done: true }, chips = [], chipG = new THREE.BoxGeometry(.1, .1, .1), chipM = mat(0xc9a27a);
+  const sw = { t: 0, n: null, done: true }, chips = [], chipG = new THREE.BoxGeometry(.08, .08, .08), chipM = mat(0xc9a27a);
   const wood = mat(0x8a6b4a), steel = mat(0xaab6c2, { metalness: .6 }), holder = new THREE.Group();
   holder.position.set(0, 0, .08); holder.rotation.x = 1.3; player.grip.add(holder);
   function toolMesh(k) {
@@ -1847,14 +1853,15 @@ function initPlay(scene, player, build, colony, ui) {
     const hold = new THREE.Group(); hold.position.set(0, 0, 1.5); hold.rotation.x = 1.2; arm.add(hold);
     wheels.forEach((w) => { w.rotation.order = 'YXZ'; }); // putar roda (x) lalu belok (y)
     g.rotation.order = 'YXZ'; g.userData = { wheels, arm, hold };
+    g.scale.setScalar(RS); // ukuran masuk akal dibanding astronaut 1,8 m
     return g;
   }
-  const blockedAt = (r, x, z) => { const s = Math.sin(r.hd), c = Math.cos(r.hd); for (const a of [-1.7, 0, 1.7]) for (const b of [-1.2, 0, 1.2]) if (solid(x + s * a + c * b, z + c * a - s * b)) return true; return false; };
+  const blockedAt = (r, x, z) => { const s = Math.sin(r.hd), c = Math.cos(r.hd); for (const a of [-1.7 * RS, 0, 1.7 * RS]) for (const b of [-1.2 * RS, 0, 1.2 * RS]) if (solid(x + s * a + c * b, z + c * a - s * b)) return true; return false; };
   function placeRover() {
     const r = rover, f = [Math.sin(r.hd), Math.cos(r.hd)];
     r.y = heightAt(r.x, r.z);
     r.g.position.set(r.x, r.y, r.z); r.g.rotation.y = r.hd;
-    r.g.rotation.x = -Math.atan2(heightAt(r.x + f[0] * 1.7, r.z + f[1] * 1.7) - heightAt(r.x - f[0] * 1.7, r.z - f[1] * 1.7), 3.4);
+    r.g.rotation.x = -Math.atan2(heightAt(r.x + f[0] * 1.7 * RS, r.z + f[1] * 1.7 * RS) - heightAt(r.x - f[0] * 1.7 * RS, r.z - f[1] * 1.7 * RS), 3.4 * RS);
     if (r.fx) { r.g.position.y += r.fx.bob; r.g.rotation.x += r.fx.pit; r.g.rotation.z = r.fx.roll; } // efek visual gerak rover
   }
   function roverFx(r, dt) { // animasi visual rover: roda depan berbelok, bodi miring saat belok, mengangguk saat gas/rem, getar halus saat melaju
@@ -1873,14 +1880,14 @@ function initPlay(scene, player, build, colony, ui) {
   function spawnRover() { // rover muncul / dipanggil ke depan pemain
     const p = player.obj.position, a0 = player.obj.rotation.y;
     let spot = null;
-    for (let k = 0; k < 8 && !spot; k++) { const a = a0 + k * Math.PI / 4, x = p.x + Math.sin(a) * 4.5, z = p.z + Math.cos(a) * 4.5; if (!blockedAt({ hd: a }, x, z)) spot = { x, z, hd: a0 }; }
-    spot = spot || { x: p.x + Math.sin(a0) * 4.5, z: p.z + Math.cos(a0) * 4.5, hd: a0 };
+    for (let k = 0; k < 8 && !spot; k++) { const a = a0 + k * Math.PI / 4, x = p.x + Math.sin(a) * 4.5 * RS, z = p.z + Math.cos(a) * 4.5 * RS; if (!blockedAt({ hd: a }, x, z)) spot = { x, z, hd: a0 }; }
+    spot = spot || { x: p.x + Math.sin(a0) * 4.5 * RS, z: p.z + Math.cos(a0) * 4.5 * RS, hd: a0 };
     if (!rover) { rover = { g: makeRover(), v: 0, y: 0 }; scene.add(rover.g); }
     Object.assign(rover, spot, { v: 0 }); placeRover();
   }
   function roverTarget() { // sumber daya terdekat yang terjangkau lengan rover
     if (!rover) return null;
-    let best = null, bd = 4.8;
+    let best = null, bd = 4.8 * RS;
     nodes.forEach((n) => { if (n.hp > 0) { const d = Math.hypot(n.x - rover.x, n.z - rover.z); if (d < bd) { bd = d; best = n; } } });
     return best;
   }
@@ -1958,7 +1965,7 @@ function initPlay(scene, player, build, colony, ui) {
   }
   function dismount() {
     if (!driving) return;
-    const r = rover, c = Math.cos(r.hd), s = Math.sin(r.hd), spots = [[c * 2.4, -s * 2.4], [-c * 2.4, s * 2.4], [-s * 3, -c * 3], [s * 3, c * 3]];
+    const r = rover, c = Math.cos(r.hd), s = Math.sin(r.hd), spots = [[c * 2.4 * RS, -s * 2.4 * RS], [-c * 2.4 * RS, s * 2.4 * RS], [-s * 3 * RS, -c * 3 * RS], [s * 3 * RS, c * 3 * RS]];
     const sp = spots.find(([dx, dz]) => !solid(r.x + dx, r.z + dz)) || spots[0];
     driving = false; r.v = 0; player.unboard(); player.vy = 3.2; // turun dengan lompatan kecil
     player.obj.position.set(r.x + sp[0], heightAt(r.x + sp[0], r.z + sp[1]) + .9, r.z + sp[1]);
@@ -1977,7 +1984,7 @@ function initPlay(scene, player, build, colony, ui) {
     roverFx(r, dt); placeRover();
     r.g.userData.wheels.forEach((w) => { w.rotation.x += r.v * dt / .5; });
     player.rideStep(dt, r);
-    const cy = r.hd + Math.PI + camOff, cp = Math.cos(player.pitch), D = 10, ty = r.y + 1.8;
+    const cy = r.hd + Math.PI + camOff, cp = Math.cos(player.pitch), D = 10 * RS, ty = r.y + 1.8 * RS;
     cam.position.set(r.x + Math.sin(cy) * cp * D, ty + Math.sin(player.pitch) * D, r.z + Math.cos(cy) * cp * D);
     cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + .7);
     cam.lookAt(r.x, ty, r.z); player.yaw = cy;
@@ -2743,7 +2750,7 @@ function initNet(ui, player, scene, build, play, colony) {
     cx.fillStyle = 'rgba(20,10,8,.7)'; cx.fillRect(0, 8, 256, 48); cx.fillStyle = isHost ? '#f5c451' : '#5ee6d0';
     cx.font = 'bold 28px sans-serif'; cx.textAlign = 'center'; cx.textBaseline = 'middle'; cx.fillText((isHost ? '* ' : '') + name, 128, 32, 240);
     const tex = new THREE.CanvasTexture(cv), spr = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
-    spr.scale.set(2.4, .6, 1); spr.position.set(0, 2.4, 0); spr.renderOrder = 10; g.add(spr);
+    spr.scale.set(2.4, .6, 1); spr.position.set(0, 2.15, 0); spr.renderOrder = 10; g.add(spr);
     scene.add(g);
     return { g, rig, legs: rig.legs, arms: rig.arms, tex, spr, tx: 0, ty: 0, tz: 0, tr: 0, phase: 0, fresh: true, rs: 1, py: 0, pr: 0 };
   }
