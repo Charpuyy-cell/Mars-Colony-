@@ -198,6 +198,15 @@ h1::after{content:"";display:block;height:1px;margin:10px auto 4px;width:62%;bac
 #sol strong{font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:.04em;color:var(--sc)}
 #sol i{display:block;height:2px;margin-top:3px;border-radius:2px;width:0;background:var(--sc);box-shadow:0 0 6px var(--sc)}
 #dash{top:calc(var(--t) + 131px)}
+/* ===== Phase 9: Custom Rover ===== */
+#bRv[hidden],#rvO2[hidden],#stormTag[hidden],#siteTag[hidden]{display:none!important}
+#siteTag{border-color:#9ae6ff!important;color:#d6f4ff}
+#stormTag{border-color:#ff8a5a!important;color:#ffd7b0;background:rgba(80,40,20,.6)!important}
+@media (max-width:520px){#hotbar{left:calc(var(--l) + 6px);transform:none}} /* HP portrait: slot tangan ke kiri agar tidak menimpa tombol Rover */
+.acts #bRv{grid-column:1;grid-row:1}.acts #bBuild{grid-row:2}.acts #bAct{grid-row:3}.acts #bJump{grid-row:2/4}
+#rvm .bagcard{display:flex;flex-direction:column;max-height:calc(100vh - 20px)}
+#rvmBody{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y}
+#rvmBody .it div:last-child button{margin-left:2px}
 </style>
 </head>
 <body>
@@ -206,12 +215,12 @@ h1::after{content:"";display:block;height:1px;margin:10px auto 4px;width:62%;bac
   <div class="panel tl"><b>Koloni Alpha</b><span id="lvTxt">Level 1, basis bertahan hidup</span><small id="pos">X 0 Z 0</small></div>
   <div class="panel" id="sol"><div class="s1"><em id="solI">☀️</em><b id="solN">SIANG</b></div><div class="s2"><span id="solX">Sore dalam</span> <strong id="solT">--:--</strong></div><i id="solB"></i></div>
   <div class="panel" id="dash"><div id="dNeeds"></div><div id="dList" hidden></div><small>Syarat level ▸</small></div>
-  <div class="panel tr"><span id="r0"></span><span id="r1"></span><span id="r2"></span><span id="r3"></span><span id="r4"></span><span id="netTag" hidden></span></div>
+  <div class="panel tr"><span id="r0"></span><span id="r1"></span><span id="r2"></span><span id="r3"></span><span id="r4"></span><span id="netTag" hidden></span><span id="rvO2" hidden></span><span id="stormTag" hidden></span><span id="siteTag" hidden></span></div>
   <button id="pausebtn" class="round top" aria-label="Jeda">II</button>
   <button id="bagbtn" class="round top2" aria-label="Tas">Tas</button>
   <div id="joy"><i></i></div>
   <div class="acts">
-    <button id="bBuild" class="round">Bangun</button>
+    <button id="bRv" class="round" hidden>Rover</button><button id="bBuild" class="round">Bangun</button>
     <button id="bAct" class="round">Aksi</button>
     <button id="bJump" class="round big">Loncat</button>
   </div>
@@ -232,6 +241,7 @@ h1::after{content:"";display:block;height:1px;margin:10px auto 4px;width:62%;bac
   <div class="row"><button id="bPlace">Tempatkan</button><button id="bRot">Putar</button><button id="bLv">Level 0</button><button id="bUndo">Undo</button><button id="bCancel">Batal</button><button id="bMin">Ciutkan</button><button id="bRefill">Isi ulang (uji)</button></div>
 </div>
 <div class="modal" id="bag" hidden><div class="card bagcard"><div class="bagtop"><h2>Tas</h2><button id="bagX">Tutup</button></div><div id="bagTools"></div></div></div>
+<div class="modal" id="rvm" hidden><div class="card bagcard"><div class="bagtop"><h2>Custom Rover</h2><button id="rvmX">Tutup</button></div><div id="rvmBody"></div></div></div>
 <div class="modal" id="wb" hidden><div class="card"><h2>Workbench</h2><p class="sub">Upgrade peralatan. Blueprint bangunan menyusul.</p><div id="wbList" style="display:flex;flex-direction:column;gap:8px"></div><button id="wbX">Tutup</button></div></div>
 <div class="modal" id="menu" style="z-index:8;background:rgba(6,10,12,.88)"><div class="card">
   <h1>MARS COLONY</h1><p class="sub" id="mWorldInfo"></p>
@@ -303,7 +313,8 @@ function heightAt(x, z) {
 let SYNC_OFFSET = 0; // selisih jam server (diisi saat masuk room): semua pemain memakai waktu yang sama tanpa data baru di database
 const LIGHT_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c9 }); // lampu modul bersama: redup di siang hari, terang di malam hari
 const LAMP_MAT = new THREE.MeshBasicMaterial({ color: 0x2a2620 }), BEACON_MAT = new THREE.MeshBasicMaterial({ color: 0x38100c }), RED_MAT = new THREE.MeshBasicMaterial({ color: 0x551010 });
-const POOL_MAT = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: false });
+const RLIGHT_MAT = new THREE.MeshBasicMaterial({ color: 0x555044 }), RBEAM_MAT = new THREE.MeshBasicMaterial({ color: 0xfff1c9, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), RO2_MAT = new THREE.MeshBasicMaterial({ color: 0x33ff66 }), RFILL_MAT = new THREE.MeshBasicMaterial({ color: 0x3cff7a }); // komponen rover: lampu, berkas cahaya, indikator O2, indikator isi peti
+RBEAM_MAT.visible = false;const POOL_MAT = new THREE.MeshBasicMaterial({ color: 0xffd9a0, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, visible: false });
 const HALO_MAT = new THREE.MeshBasicMaterial({ color: 0xff4a30, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending, visible: false });
 const BT = [0, 1, 2, 3].map(() => new THREE.MeshBasicMaterial({ color: 0x1c2a2a })); // 4 batang indikator isi baterai
 const SH = { LAMP: LAMP_MAT, BEACON: BEACON_MAT, RED: RED_MAT, POOL: POOL_MAT, HALO: HALO_MAT, BT0: BT[0], BT1: BT[1], BT2: BT[2], BT3: BT[3] }; // dipilih lewat warna bertipe string pada parts
@@ -357,12 +368,12 @@ function createWorld(scene) {
   for (let i = 0; i < DN; i++) { dpos[i * 3] = Math.random(); dpos[i * 3 + 1] = Math.random(); dpos[i * 3 + 2] = Math.random(); drnd[i] = Math.random(); }
   const dg = new THREE.BufferGeometry();
   dg.setAttribute('position', new THREE.BufferAttribute(dpos, 3)); dg.setAttribute('r', new THREE.BufferAttribute(drnd, 1));
-  dg.setDrawRange(0, DUST_N.Medium);
-  const dustU = { t: { value: 0 }, c: { value: new THREE.Vector3() }, pr: { value: 1 }, uL: { value: new THREE.Color(1, 1, 1) } };
+  dg.setDrawRange(0, DUST_N.Medium); let dBase = DUST_N.Medium;
+  const dustU = { t: { value: 0 }, c: { value: new THREE.Vector3() }, pr: { value: 1 }, uL: { value: new THREE.Color(1, 1, 1) }, uA: { value: 1 }, uSz: { value: 1 } };
   const dust = new THREE.Points(dg, new THREE.ShaderMaterial({
     uniforms: dustU, transparent: true, depthWrite: false,
     vertexShader: [
-      'uniform float t;uniform vec3 c;uniform float pr;attribute float r;varying float a;',
+      'uniform float t;uniform vec3 c;uniform float pr,uA,uSz;attribute float r;varying float a;',
       'void main(){',
       ' vec3 B=vec3(64.,12.,64.);',
       ' vec3 p=position*B+vec3(2.2,0.,.9)*t*(.6+r*.8);',
@@ -370,8 +381,8 @@ function createWorld(scene) {
       ' float h=mod(position.y*B.y+t*.2*(r-.5)+sin(t*.4+r*40.)*.5,B.y);',
       ' vec4 mv=viewMatrix*vec4(c.x+w.x,c.y-1.5+h,c.z+w.y,1.);',
       ' float dist=length(mv.xyz);',
-      ' a=(1.-smoothstep(16.,32.,dist))*smoothstep(1.,4.,dist)*(.22+.3*r);',
-      ' gl_PointSize=pr*(70.+90.*r)/max(dist,1.);',
+      ' a=(1.-smoothstep(16.,32.,dist))*smoothstep(1.,4.,dist)*(.22+.3*r)*uA;',
+      ' gl_PointSize=pr*uSz*(70.+90.*r)/max(dist,1.);',
       ' gl_Position=projectionMatrix*mv;}'
     ].join('\n'),
     fragmentShader: 'uniform vec3 uL;varying float a;void main(){float d=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(.90,.66,.48)*uL,a*(1.-smoothstep(.1,.5,d)));}'
@@ -456,7 +467,16 @@ function createWorld(scene) {
     const nx = PB[(i + 1) % 4]; let rem = nx - t, len = nx - PB[i]; if (rem <= 0) rem += 1; if (len <= 0) len += 1;
     return { i, rem: rem * DAY, len: len * DAY };
   }
-  let tEnv = -1e9;
+  let tEnv = -1e9, nightV = 0, stormK = 0, wt = 0, wl = performance.now() / 1000;
+  // ---- Badai debu: jadwal dari jam server (sama untuk semua pemain, tanpa data baru di database). Siklus 18 menit; badai 140 detik (naik/turun 40 detik). ?storm=0..1 untuk uji cepat ----
+  const SP = 1080, SS = 760, SD = 140, SR = 40, sq = parseFloat(new URLSearchParams(location.search).get('storm')), SFORCE = Number.isFinite(sq) ? cl(sq, 0, 1) : null;
+  const STM = { top: C(0x6a4a3c), mid: C(0x8a5c40), hor: C(0x9a6a48), dark: C(0x5a3a2c) }, stC = C(0);
+  function storm() { // k: intensitas 0..1, left: sisa detik badai, next: detik menuju badai berikutnya
+    if (SFORCE !== null) return { k: SFORCE, left: SFORCE > 0 ? 60 : 0, next: 0 };
+    const t = (Date.now() + SYNC_OFFSET) / 1000, ph = (((t - SS) % SP) + SP) % SP;
+    if (ph >= SD) return { k: 0, left: 0, next: SP - ph };
+    return { k: sst(0, SR, ph) * (1 - sst(SD - SR, SD, ph)), left: SD - ph, next: 0 };
+  }
   function env() {
     tEnv = performance.now();
     const tod = todNow(), ang = tod * 2 * Math.PI;
@@ -469,19 +489,23 @@ function createWorld(scene) {
     const a = K[i], b = K[i + 1], t = cl((e - a.e) / (b.e - a.e), 0, 1), u = t * t * (3 - 2 * t);
     for (let j = 0; j < CK.length; j++) E[CK[j]].copy(a[CK[j]]).lerp(b[CK[j]], u);
     for (let j = 0; j < NK.length; j++) E[NK[j]] = a[NK[j]] + (b[NK[j]] - a[NK[j]]) * u;
+    const sk = storm().k; stormK = sk; // badai: langit dan kabut menuju cokelat berdebu, cahaya meredup, jarak pandang menyempit
+    if (sk > 0) { const w = .85 * sk, dl = .22 + .78 * sst(-.12, .35, e); for (const q of ['top', 'mid', 'hor', 'dark']) E[q].lerp(stC.copy(STM[q]).multiplyScalar(dl), w); E.hi *= 1 - .25 * sk; E.si *= 1 - .6 * sk; E.halo *= 1 - .8 * sk; E.star *= 1 - sk; }
     skyU.uTop.value.copy(E.top); skyU.uMid.value.copy(E.mid); skyU.uHor.value.copy(E.hor); skyU.uRg.value.copy(E.dark); skyU.uSun.value.copy(sunDir); skyU.uHalo.value = E.halo; skyU.uStar.value = E.star;
     hemi.color.copy(E.hs); hemi.groundColor.copy(E.hg); hemi.intensity = E.hi; sun.color.copy(E.sc); sun.intensity = E.si;
-    const night = 1 - sst(-.06, .22, e); scene.fog.color.copy(E.hor); scene.fog.near = 45 - 12 * night; scene.fog.far = 200 - 10 * night; // kabut selalu sewarna cakrawala
-    const g = sst(0, .3, e); disc.visible = e > -.07; disc.material.color.setRGB(1, .5 + .44 * g, .25 + .57 * g); disc.scale.setScalar(1 + .35 * (1 - g)); earth.visible = E.star > .35;
+    const night = 1 - sst(-.06, .22, e); scene.fog.color.copy(E.hor); scene.fog.near = 45 - 12 * night; scene.fog.far = 200 - 10 * night; scene.fog.near *= 1 - .6 * sk; scene.fog.far *= 1 - .6 * sk; // kabut selalu sewarna cakrawala
+    const g = sst(0, .3, e); disc.visible = e > -.07 && sk < .75; disc.material.color.setRGB(1, .5 + .44 * g, .25 + .57 * g); disc.scale.setScalar(1 + .35 * (1 - g)); earth.visible = E.star > .35;
     const L = .2 + .8 * sst(-.12, .35, e); dustU.uL.value.setRGB(L, L * .97, L * (1 + .15 * (1 - L)));
     LIGHT_MAT.color.setRGB(.55 + .45 * night, .53 + .415 * night, .46 + .33 * night); // lampu bangunan: redup siang, terang malam
-    LAMP_MAT.color.setRGB(.16 + .84 * night, .14 + .72 * night, .11 + .45 * night); POOL_MAT.opacity = .3 * night; POOL_MAT.visible = night > .03; // Lampu Area: hanya menyala malam
+    dustU.uA.value = 1 + 1.4 * sk; dustU.uSz.value = 1 + .6 * sk; dg.setDrawRange(0, Math.min(DN, Math.round(dBase * (1 + 1.6 * sk)))); // badai: debu lebih padat dan besar
+    nightV = night; RLIGHT_MAT.color.setRGB(.25 + .75 * night, .24 + .7 * night, .2 + .5 * night); RBEAM_MAT.opacity = .16 * night; RBEAM_MAT.visible = night > .04; // lampu eksplorasi rover: otomatis malam
+    const dk = 1 - night > .15; RO2_MAT.color.setRGB(dk ? .2 : 1, dk ? 1 : .6, dk ? .4 : .1); // indikator generator O2 rover: hijau = produksi (siang), jingga = standby (malam)    LAMP_MAT.color.setRGB(.16 + .84 * night, .14 + .72 * night, .11 + .45 * night); POOL_MAT.opacity = .3 * night; POOL_MAT.visible = night > .03; // Lampu Area: hanya menyala malam
     const bk = (Date.now() + SYNC_OFFSET) % 1400 < 300; // Navigation Beacon: berkedip terus, siang dan malam, sama untuk semua pemain (jam server); halo lebih kuat saat malam
     BEACON_MAT.color.setRGB(bk ? 1 : .22, bk ? .22 : .05, bk ? .14 : .04); HALO_MAT.opacity = bk ? .32 + .25 * night : 0; HALO_MAT.visible = bk;
     RED_MAT.color.setRGB(.35 + .65 * night, .06, .05); // lampu merah menara komunikasi
   }
   env();
-  return { sun, colliders, solar, setFx(name) { dg.setDrawRange(0, DUST_N[name] || DUST_N.Medium); }, reshape() { chunks.forEach((ch) => fill(ch.mesh.geometry)); },
+  return { sun, colliders, solar, storm, night: () => nightV, setFx(name) { dBase = DUST_N[name] || DUST_N.Medium; dg.setDrawRange(0, dBase); }, reshape() { chunks.forEach((ch) => fill(ch.mesh.geometry)); },
     flatten(x, z, r) { // ratakan tanah di bawah bangunan baru (chunk diperbarui di flush)
       const q = r + 6;
       for (let i = Math.floor((x - q) / 4); i <= Math.ceil((x + q) / 4); i++) for (let j = Math.floor((z - q) / 4); j <= Math.ceil((z + q) / 4); j++) if (Math.hypot(i * 4 - x, j * 4 - z) <= q) FM.add((i + 4096) * 8192 + j + 4096);
@@ -492,7 +516,7 @@ function createWorld(scene) {
     if (performance.now() - tEnv > 100) env();
     sky.position.set(pos.x, 0, pos.z); disc.position.copy(sunDir).multiplyScalar(350).add(sky.position);
     moon.position.copy(mOff).add(sky.position); earth.position.copy(eOff).add(sky.position);
-    dustU.t.value = performance.now() / 1000; dustU.c.value.set(pos.x, pos.y, pos.z); dustU.pr.value = renderer.domElement.height / 1000;
+    const nw = performance.now() / 1000; wt += Math.min(.25, nw - wl) * (1 + 3.5 * stormK); wl = nw; dustU.t.value = wt; dustU.c.value.set(pos.x, pos.y, pos.z); dustU.pr.value = renderer.domElement.height / 1000;
     sun.position.set(pos.x + keyDir.x * 115, pos.y + keyDir.y * 115, pos.z + keyDir.z * 115);
     sun.target.position.copy(pos); sun.target.updateMatrixWorld();
   } };
@@ -718,6 +742,20 @@ function animateAstro(R, dt, d) { // d: { sp (m/dtk), grounded, vy, turn, held, 
   R.grip.rotation.x = lerp(.55, Tm, s.mw) - 1.3 - (ar[1] + el[1]); // alat tetap mengarah wajar mengikuti gerak lengan
 }
 
+function camSmooth(P, yaw, pitch, dt) { // kamera halus: yaw/pitch tampilan mengejar nilai input (kontrol karakter tetap memakai nilai input langsung)
+  if (P.cy === undefined) { P.cy = yaw; P.cpi = pitch; }
+  const k = 1 - Math.exp(-dt / .04); P.cy += wrapA(yaw - P.cy) * k; P.cpi += (pitch - P.cpi) * k;
+}
+function orbitCam(cam, tx, ty, tz, yaw, pitch, D, P, dt) { // orbit gaya Minecraft: titik pandang selalu kepala karakter (tetap di tengah layar), kamera mundur sepanjang arah pandang
+  const cp = Math.cos(pitch), sp = Math.sin(pitch), ox = Math.sin(yaw) * cp, oz = Math.cos(yaw) * cp, ok = (f) => ty + sp * D * f >= heightAt(tx + ox * D * f, tz + oz * D * f) + .35;
+  let s = 1; // fraksi jarak yang bebas dari tanah (titik buta: kamera maju mendekat saat menabrak tanah)
+  for (let k = 1; k <= 8; k++) if (!ok(k / 8)) { let lo = (k - 1) / 8, hi = k / 8; for (let i = 0; i < 5; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; } s = lo; break; }
+  const want = Math.max(D * s, .2); // mendekat seketika, menjauh pelan agar tidak berkedip
+  P.cd = P.cd === undefined || want < P.cd ? want : P.cd + (want - P.cd) * (1 - Math.exp(-dt / .3));
+  const d = P.cd; cam.position.set(tx + ox * d, ty + sp * d, tz + oz * d);
+  cam.lookAt(cam.position.x - ox, cam.position.y - sp, cam.position.z - oz); // arah pandang dari yaw/pitch, bukan dari jarak (stabil walau kamera sangat dekat)
+  return d;
+}
 class Player {
   constructor(scene, camera, colliders) {
     this.cam = camera; this.colliders = colliders;
@@ -731,11 +769,11 @@ class Player {
   reset() {
     this.obj.position.set(0, heightAt(0, 8), 8);
     this.obj.rotation.y = Math.PI;
-    this.yaw = 0; this.vy = 0; this.ground = true; this.fa = null;
+    this.yaw = 0; this.vy = 0; this.ground = true; this.fa = null; this.cy = undefined;
   }
   face(x, z) { const p = this.obj.position; this.fa = Math.atan2(x - p.x, z - p.z); } // menghadap target dengan halus
   emote(name, x, z) { if (x !== undefined) this.face(x, z); this.rig.s.em = { n: name, t: 0, d: EMO_DUR[name] || .8 }; }
-  idle(dt) { animateAstro(this.rig, dt, { sp: 0, grounded: true, vy: 0, held: this.held, mk: -1 }); } // mode bangun: kamera bebas, karakter tetap hidup
+  idle(dt) { this.rig.root.visible = true; animateAstro(this.rig, dt, { sp: 0, grounded: true, vy: 0, held: this.held, mk: -1 }); } // mode bangun: kamera bebas, karakter tetap hidup
   board() { const p = this.obj.position; this.bd = { t: 0, d: .55, x: p.x, y: p.y, z: p.z }; this.obj.visible = true; } // mulai animasi naik rover
   unboard() { this.bd = null; this.rig.root.scale.setScalar(1); this.obj.visible = true; }
   rideStep(dt, r) { // dipanggil saat mengemudi: posisi mengikuti rover; transisi naik berupa lompatan masuk kabin
@@ -753,7 +791,7 @@ class Player {
   }
   update(dt, i) {
     this.yaw -= i.lx * .0035;
-    this.pitch = THREE.MathUtils.clamp(this.pitch + i.ly * .003, .08, 1.3);
+    this.pitch = THREE.MathUtils.clamp(this.pitch + i.ly * .003, -1.45, 1.45);
     const p = this.obj.position, o = this.obj.rotation, len = this.lock ? 0 : Math.hypot(i.mx, i.my), moving = len > .05, x0 = p.x, z0 = p.z, ry0 = o.y;
     if (moving) {
       const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = Math.min(len, 1) / len;
@@ -786,10 +824,8 @@ class Player {
 
     animateAstro(this.rig, dt, { sp: spd, grounded: above < .14 && vyN < 2, vy: vyN, turn: dt > 1e-4 ? wrapA(o.y - ry0) / dt : 0, held: this.held, mk: this.mineK, look: this.pitch - .35 });
 
-    const D = 7, cp = Math.cos(this.pitch), ty = p.y + 1.35, cam = this.cam; // kamera orbit di belakang
-    cam.position.set(p.x + Math.sin(this.yaw) * cp * D, ty + Math.sin(this.pitch) * D, p.z + Math.cos(this.yaw) * cp * D);
-    cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + .7);
-    cam.lookAt(p.x, ty, p.z);
+    const D = 5.2, ty = p.y + 1.45, cam = this.cam; // kamera orbit 360 derajat, halus
+    camSmooth(this, this.yaw, this.pitch, dt); this.rig.root.visible = orbitCam(cam, p.x, ty, p.z, this.cy, this.cpi, D, this, dt) > .8; // karakter disembunyikan hanya bila kamera nyaris masuk kepala
   }
 }
 
@@ -939,7 +975,7 @@ function initBuilding(scene, camera, player, ui, world) {
     portsDirty = false;
   }
   function fly(dt, i) { // kamera bebas saat mode bangun
-    F.yaw -= i.lx * .0035; F.pitch = THREE.MathUtils.clamp(F.pitch + i.ly * .003, -.4, 1.5);
+    F.yaw -= i.lx * .0035; F.pitch = THREE.MathUtils.clamp(F.pitch + i.ly * .003, -1.2, 1.5);
     const len = Math.hypot(i.mx, i.my), sp = (i.run ? 26 : 10) * dt, L = 1e6, cl = THREE.MathUtils.clamp;
     if (len > .05) { const s = Math.sin(F.yaw), c = Math.cos(F.yaw), k = Math.min(len, 1) / len; F.pos.x += (-s * i.my + c * i.mx) * k * sp; F.pos.z += (-c * i.my - s * i.mx) * k * sp; }
     F.pos.y += ((i.jump ? 1 : 0) - (i.down ? 1 : 0)) * sp * .8;
@@ -1492,7 +1528,7 @@ function initColony(build, ui) {
     }
   }
   count(); show();
-  return { info: () => ({ st, rate, cap }), eat: (v) => { st.f = Math.min(100, st.f + v); },
+  return { info: () => ({ st, rate, cap }), eat: (v) => { st.f = Math.min(100, st.f + v); }, addO: (v) => { st.o = Math.min(100, st.o + v); },
     state: () => ({ st: { o: st.o, w: st.w, e: Math.round(st.e / ecap * 1000) / 10, f: st.f }, level }), // energi disimpan sebagai persen kapasitas
     heal: (v) => { st.h = Math.min(100, st.h + v); }, onFaint: (f) => { faintFn = f; }, guest: (on) => { guest = !!on; },
     simulate: (s) => { if (!s) return; if (isFinite(s.e)) guestSim.e = s.e; if (isFinite(s.eff)) guestSim.eff = s.eff; if (s.lv >= 1 && s.lv !== level) { level = s.lv; $('lvTxt').textContent = `Level ${level}, ${LEVELS[level] || ''}`; } },
@@ -1548,6 +1584,71 @@ function initPlay(scene, player, build, colony, ui) {
     const p = player.obj.position, cx0 = Math.round(p.x / CS2), cz0 = Math.round(p.z / CS2);
     for (const [k, l] of loaded) { const [cx, cz] = k.split(',').map(Number); if (Math.abs(cx - cx0) > 4 || Math.abs(cz - cz0) > 4) { l.forEach((n) => { nodeG.remove(n.o); const ix = nodes.indexOf(n); if (ix >= 0) nodes.splice(ix, 1); }); loaded.delete(k); } }
     for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (!loaded.has((cx0 + a) + ',' + (cz0 + b))) spawnChunk(cx0 + a, cz0 + b);
+    streamSites(cx0, cz0);
+  }
+
+
+  // ===== EKSPLORASI: situs terbengkalai. Posisi dari seed chunk (sama untuk semua pemain, tanpa data baru di database); jarahan per pemain, pulih tiap 30 menit (jam server) =====
+  const SITE_T = { lab: ['Lab terbengkalai', [[5, 10], [0, 0], [4, 8], [3, 6], [6, 12]]], crash: ['Kapsul jatuh', [[10, 18], [0, 4], [0, 2], [4, 8], [2, 5]]], mono: ['Monolit aneh', [[0, 4], [0, 0], [6, 10], [0, 0], [12, 20]]] }; // [besi, regolith, kaca, polimer, elektronik]
+  const LORE = ['Log 07: sinyal dari kawah utara terus berulang. Polanya bukan alami.', 'Log 12: generator utama mati. Kami bertahan dengan panel cadangan.', 'Catatan: jangan keluar saat badai. Debu merusak segel helm.', 'Log 21: sampel batu bercahaya bereaksi saat malam.', 'Pesan tersisa: koloni ini tidak sendirian di Mars.', 'Log 30: peta jalur ekspedisi hilang. Ikuti cahaya.', 'Log 03: oksigen kapsul habis. Kami berjalan ke arah cahaya biru.', 'Catatan: monolit itu berdengung tiap dini hari.'];
+  const sMat = { metal: mat(0x8a929a, { metalness: .5 }), rust: mat(0x8a5a3c), dark: mat(0x2b3238), burn: mat(0x2a2220, { roughness: 1 }), glass: mat(0x4a90c2, { transparent: true, opacity: .5 }), mono: mat(0x16162a, { metalness: .8, roughness: .3, emissive: 0x5ee6d0, emissiveIntensity: .45 }) };
+  const sBeam = [0x5ee6d0, 0xffb347, 0xc9a0ff].map((c) => new THREE.MeshBasicMaterial({ color: c, transparent: true, opacity: .25, blending: THREE.AdditiveBlending, depthWrite: false }));
+  const sites = new Map(), sNone = new Set(), sLoot = new Map(), sGc = {}, sg = (k, f) => sGc[k] || (sGc[k] = f()); // geometri dibagi agar tidak bocor memori saat streaming
+  function siteAt(cx, cz) { // deterministik: ~5% chunk punya situs, tidak di dekat koloni awal
+    let h = (((cx * 374761393) ^ (cz * 668265263)) + 1013904223) >>> 0; h = Math.imul(h ^ (h >>> 15), 2246822519) >>> 0; h = Math.imul(h ^ (h >>> 13), 3266489917) >>> 0; h = (h ^ (h >>> 16)) >>> 0;
+    if (h / 4294967296 > .05 || cx * cx + cz * cz < 9) return null;
+    const v = ((h >>> 3) % 1000) / 1000;
+    return { key: cx + ',' + cz, type: v < .45 ? 'lab' : v < .8 ? 'crash' : 'mono', x: cx * CS2 + (((h >>> 7) & 255) / 255 - .5) * 30, z: cz * CS2 + (((h >>> 15) & 255) / 255 - .5) * 30, h };
+  }
+  function buildSite(d) {
+    const g = new THREE.Group(), add = (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = me.receiveShadow = true; g.add(me); return me; };
+    const B = (w, h, k) => sg('b' + w + h + k, () => new THREE.BoxGeometry(w, h, k)), C = (r, h, n = 10) => sg('c' + r + h + n, () => new THREE.CylinderGeometry(r, r, h, n));
+    if (d.type === 'lab') {
+      add(B(4, 2.2, 2.4), sMat.rust, 0, 1.1, 0, 0, 0, .04); add(B(4.2, .15, 2.6), sMat.dark, 0, 2.25, 0, 0, 0, .04); add(B(1, 1.7, .1), sMat.glass, 1.2, 1.1, 1.22);
+      add(B(1.2, 1.2, 1.2), sMat.metal, -3.2, .6, .8, 0, .3, 0); add(B(1, .8, 1), sMat.rust, -3.6, .4, -.9, 0, -.4, 0);
+      add(C(.06, 3.2), sMat.metal, 1.8, 3.4, -.6, .18, 0, .1); add(B(2.2, .06, 1.2), sMat.dark, 3.6, 1, 1.2, .5, .3, 0);
+    } else if (d.type === 'crash') {
+      add(sg('cap', () => new THREE.SphereGeometry(1.1, 12, 9)), sMat.burn, 0, .5, 0, .2, 0, .15).scale.set(1, .85, 1.5); add(C(3.2, .03, 16), sMat.burn, 0, .02, 0);
+      [[2.2, .2, 1.4], [-2.6, .15, .6], [1.1, .1, -2.4], [-1.4, .12, -2.1]].forEach(([x, y, z], i) => add(B(.9 - i * .1, .25, .5), i % 2 ? sMat.metal : sMat.rust, x, y, z, 0, i * 1.3, .2)); add(C(.5, .08), sMat.glass, 0, 1.15, 1, .9, 0, 0);
+    } else { add(B(.9, 4.2, .4), sMat.mono, 0, 2.1, 0, 0, 0, .03); add(C(1.5, .2, 14), sMat.dark, 0, .1, 0); add(C(1.1, .05, 14), sMat.mono, 0, .22, 0); }
+    const beam = new THREE.Mesh(sg('beam', () => new THREE.CylinderGeometry(.12, .12, 26, 8, 1, true)), sBeam[d.type === 'lab' ? 0 : d.type === 'crash' ? 1 : 2]); beam.position.y = 13; beam.raycast = () => {}; g.add(beam);
+    g.position.set(d.x, heightAt(d.x, d.z), d.z); g.rotation.y = (d.h % 628) / 100;
+    return { g, beam };
+  }
+  function streamSites(cx0, cz0) {
+    for (const [k, S] of sites) if (Math.abs(S.cx - cx0) > 4 || Math.abs(S.cz - cz0) > 4) { nodeG.remove(S.g); const i = world.colliders.indexOf(S.col); if (i >= 0) world.colliders.splice(i, 1); sites.delete(k); }
+    for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
+      const cx = cx0 + a, cz = cz0 + b, k = cx + ',' + cz; if (sites.has(k) || sNone.has(k)) continue;
+      const d = siteAt(cx, cz); if (!d) { sNone.add(k); continue; }
+      const { g, beam } = buildSite(d), col = { x: d.x, z: d.z, r: d.type === 'lab' ? 2.4 : d.type === 'crash' ? 1.4 : 1.1 };
+      nodeG.add(g); world.colliders.push(col); sites.set(k, Object.assign({}, d, { cx, cz, g, beam, col, pulse: 0 }));
+    }
+  }
+  const siteEp = () => Math.floor((Date.now() + SYNC_OFFSET) / 1800000); // jarahan pulih tiap 30 menit
+  function rollLoot(S, ep) { // deterministik per situs dan periode: jumlah bahan, kemungkinan ransum, dan catatan misteri
+    let h = (S.h ^ Math.imul(ep, 2654435761)) >>> 0; const nx = () => { h = (h + 0x6D2B79F5) >>> 0; let t = Math.imul(h ^ (h >>> 15), 1 | h); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return (t ^ (t >>> 14)) >>> 0; }; // mulberry32
+    const got = SITE_T[S.type][1].map((r) => (r[1] ? r[0] + (nx() % (r[1] - r[0] + 1)) : 0));
+    return { got, food: nx() % 5 === 0 ? 1 : 0, lore: LORE[nx() % LORE.length] };
+  }
+  function investigate(S) {
+    const ep = siteEp(); if (sLoot.get(S.key) === ep) return ui.toast('Situs ini sudah digeledah. Kembali lagi nanti (sekitar 30 menit).');
+    sLoot.set(S.key, ep); player.emote('grab', S.x, S.z); S.pulse = 1; SFX('build');
+    const r = rollLoot(S, ep); build.grant(r.got); bag.food += r.food;
+    ui.toast(`${SITE_T[S.type][0]}: + ` + r.got.map((v, i) => (v ? `${v} ${RES[i]}` : '')).filter(Boolean).join(', ') + (r.food ? ', 1 ransum' : ''));
+    setTimeout(() => ui.toast(r.lore), 2400);
+  }
+  let sT = performance.now();
+  function sitesTick() { // denyut cahaya, redup bila sudah digeledah, dan penunjuk arah situs terdekat
+    const now = performance.now(), dt = Math.min(1, (now - sT) / 1000), p = player.obj.position, ep = siteEp(); sT = now; let best = null, bd = 1e9;
+    sBeam.forEach((m) => { m.opacity = .16 + .3 * world.night(); });
+    sites.forEach((S) => {
+      S.pulse = Math.max(0, S.pulse - dt * 1.2); const ok = sLoot.get(S.key) !== ep, sy = ok ? 1 : .3;
+      S.beam.scale.set(1 + S.pulse * 2.5, sy, 1 + S.pulse * 2.5); S.beam.position.y = 13 * sy;
+      const d = Math.hypot(S.x - p.x, S.z - p.z); if (d < bd) { bd = d; best = S; }
+    });
+    const ch = $('siteTag'); if (!best || bd > 140) { ch.hidden = true; return; }
+    const dx = best.x - p.x, dz = best.z - p.z, fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw), th = Math.atan2(-dx * fz + dz * fx, dx * fx + dz * fz);
+    ch.hidden = false; ch.textContent = '↑↗→↘↓↙←↖'[(Math.round(th / (Math.PI / 4)) + 8) % 8] + ' ' + SITE_T[best.type][0] + ' ' + Math.round(bd) + ' m' + (sLoot.get(best.key) === ep ? ' ✓' : '');
   }
 
   // Pintu bunker: bingkai tebal, daun baja berengsel, roda kunci berputar dulu lalu daun mengayun ke dalam
@@ -1678,6 +1779,7 @@ function initPlay(scene, player, build, colony, ui) {
     if (rover && !driving) test(Math.hypot(rover.x - p.x, rover.z - p.z) - 1.8 * RS, { k: 'rover', label: 'Naik rover' });
     doorG.children.forEach((m) => test(Math.hypot(m.userData.x - p.x, m.userData.z - p.z) - .5, { k: 'door', m, label: doors.get(m.userData.key) ? 'Tutup' : 'Buka' }));
     build.items.forEach((it) => { if (FACNAME[it.type]) test(Math.hypot(it.x - p.x, it.z - p.z) - 1, { k: 'fac', it, label: it.type === 'miner' ? 'Ambil hasil' : it.type === 'tank' ? 'Minum' : it.type === 'green' ? 'Panen' : it.type === 'crate' ? 'Simpan/Ambil' : 'Pakai' }); });
+    sites.forEach((S) => test(Math.hypot(S.x - p.x, S.z - p.z) - 2.2, { k: 'site', S, label: sLoot.get(S.key) === siteEp() ? 'Kosong' : 'Selidiki' }));
     return bd < 2.2 ? best : null;
   }
   function hit(n) {
@@ -1820,6 +1922,7 @@ function initPlay(scene, player, build, colony, ui) {
     const t = nearest();
     if (!t) { if (bag.food > 0) return eat(); return ui.toast('Tidak ada yang bisa dipakai di dekat sini'); }
     if (t.k === 'rover') return board();
+    if (t.k === 'site') return investigate(t.S);
     if (t.k === 'door') { player.emote('press', t.m.userData.x, t.m.userData.z); const k = t.m.userData.key; doors.set(k, !doors.get(k)); SFX('door'); if (build.hooks.doorChanged) build.hooks.doorChanged(dkey(k), !!doors.get(k)); }
     else if (t.k === 'node') {
       const need = NODE[t.n.type].tool;
@@ -1833,6 +1936,100 @@ function initPlay(scene, player, build, colony, ui) {
   let rover = null, driving = false, camOff = 0;
   const rsw = { t: 0, n: null, done: true };
   const rbody = mat(0xd8dde2, { metalness: .4, roughness: .5, flatShading: false }), rdark = mat(0x2b3238), rsolar = mat(0x1d3b6e, { metalness: .5, roughness: .3 }), racc = mat(0xe2873c);
+
+  // ===== Custom Rover: 6 slot komponen. Status (mask komponen + isi peti) dibawa lewat jalur fac/req yang sudah ada, tanpa mengubah Rules =====
+  const RMC = [ // id, nama, ikon, biaya [Besi, Regolith, Kaca, Polimer, Elektronik], deskripsi
+    ['crate', 'Peti Kargo', '📦', [6, 0, 0, 3, 0], 'Penyimpanan di bak belakang (maks 60 per bahan)'],
+    ['o2', 'Generator O2 Rover', '🫁', [8, 0, 2, 3, 5], 'Oksigen untuk pengemudi, panel surya sendiri (aktif siang)'],
+    ['rack', 'Rak Kargo', '🧰', [4, 0, 0, 2, 0], 'Rak di atap untuk perlengkapan eksplorasi'],
+    ['light', 'Lampu Eksplorasi', '💡', [2, 0, 2, 0, 3], 'Lampu depan, menyala otomatis saat malam'],
+    ['ante', 'Antena Komunikasi', '📡', [2, 0, 0, 1, 3], 'Antena tambahan di belakang'],
+    ['repair', 'Modul Perawatan', '🛠', [5, 0, 0, 3, 4], 'Modul perawatan kendaraan di sisi kiri']];
+  const RM_CAP = 60, rmods = { mask: 0, crate: [0, 0, 0, 0, 0] }, bitOf = (id) => 1 << RMC.findIndex((c) => c[0] === id), rmHas = (id) => !!(rmods.mask & bitOf(id));
+  const rmGuest = () => !!(build.hooks.guest && build.hooks.guest()), rmO2On = () => rmHas('o2') && world.night() < .85;
+  const rcrate = mat(0xc07a3a), rmetal = mat(0x9aa3ab, { metalness: .5, roughness: .4 }), rwhite = mat(0xeef1f4), RGRN = new THREE.MeshBasicMaterial({ color: 0x3cff7a });
+  function rmParts(g) { // model 3D tiap komponen (bagian rover tidak diubah); ditampilkan sesuai mask
+    const U = {}, RB = (w, h, d) => new THREE.BoxGeometry(w, h, d), RC = (a, b, h, n = 10) => new THREE.CylinderGeometry(a, b, h, n);
+    const mk = (id) => { const o = new THREE.Group(); o.visible = false; g.add(o); U[id] = o; return (geo, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.rotation.set(rx, ry, rz); me.castShadow = ![RO2_MAT, RLIGHT_MAT, RFILL_MAT, RED_MAT, RGRN, RBEAM_MAT].includes(m); o.add(me); return me; }; };
+    let a = mk('crate'); // bak belakang
+    a(RB(.95, .5, .62), rcrate, 0, 1.375, -1.28); a(RB(1.02, .06, .68), rdark, 0, 1.65, -1.28); a(RB(.1, .14, .04), rmetal, -.3, 1.45, -.97); a(RB(.1, .14, .04), rmetal, .3, 1.45, -.97); a(RB(.5, .07, .02), RFILL_MAT, 0, 1.52, -1.6);
+    a = mk('o2'); // sisi kanan: tabung O2 + panel surya mini + lampu status
+    a(RC(.2, .2, .85, 12), rwhite, 1.25, .87, 0, Math.PI / 2); a(RC(.21, .21, .08, 12), rdark, 1.25, .87, -.25, Math.PI / 2); a(RC(.21, .21, .08, 12), rdark, 1.25, .87, .25, Math.PI / 2);
+    a(RB(.06, .3, .06), rmetal, 1.2, 1.08, 0); a(RB(.8, .04, .5), rsolar, 1.25, 1.24, 0, 0, 0, -.3); a(new THREE.SphereGeometry(.06, 8, 6), RO2_MAT, 1.42, 1.02, .42);
+    a = mk('rack'); // atap
+    for (const x of [-.85, .85]) { a(RB(.05, .05, 1.6), rmetal, x, 2, -.2); for (const z of [-.9, .5]) a(RB(.05, .22, .05), rmetal, x, 1.91, z); }
+    for (const z of [-.9, -.2, .5]) a(RB(1.75, .05, .05), rmetal, 0, 2, z);
+    a(RB(.35, .3, .25), racc, -.4, 2.18, -.3); a(RB(.8, .2, .3), rdark, .3, 2.13, -.2); a(RB(.04, .24, .34), rmetal, .1, 2.15, -.2);
+    a = mk('light'); // bumper depan + dua lampu + berkas cahaya
+    a(RB(1.9, .08, .08), rdark, 0, .72, 1.66);
+    const beam = new THREE.ConeGeometry(.9, 6, 12, 1, true).rotateX(-Math.PI / 2).translate(0, 0, 3);
+    for (const x of [-.7, .7]) { a(RB(.26, .16, .12), rdark, x, .95, 1.64); a(RB(.2, .1, .02), RLIGHT_MAT, x, .95, 1.71); a(beam, RBEAM_MAT, x, .95, 1.72, .12); }
+    a = mk('ante'); // belakang kiri
+    a(RB(.2, .06, .2), rmetal, -.8, 1.15, -1.3); a(RC(.025, .03, 1.3, 8), rmetal, -.8, 1.8, -1.3); a(RC(.24, .04, .08, 14), rwhite, -.8, 2.2, -1.3, -.5); a(RC(.012, .012, 1.7, 6), rdark, -.7, 2, -1.38); a(new THREE.SphereGeometry(.04, 8, 6), RED_MAT, -.8, 2.47, -1.3);
+    a = mk('repair'); // sisi kiri
+    a(RB(.38, .5, .9), rbody, -1.2, .85, 0); a(RB(.02, .2, .05), RGRN, -1.4, .9, 0); a(RB(.02, .05, .2), RGRN, -1.4, .9, 0); a(RB(.06, .06, .5), rdark, -1.22, 1.15, .25, 0, 0, .3); a(RB(.4, .05, .92), racc, -1.2, 1.12, 0);
+    return U;
+  }
+  function rmVis(g) { const u = g.userData.rm; if (!u) return; RMC.forEach((c, i) => { u[c[0]].visible = !!(rmods.mask & (1 << i)); }); const f = rmods.crate.reduce((t, v) => t + v, 0) / (RM_CAP * 5); RFILL_MAT.color.setHex(f < .5 ? 0x3cff7a : f < .9 ? 0xffb02e : 0xff4a3a); }
+  const rmRefresh = () => { if (rover) rmVis(rover.g); if (!$('rvm').hidden) renderRvm(); }, rmNo = (msg) => ({ ok: false, msg });
+  // aksi otoritatif (dijalankan di host; guest mengirim permintaan lewat req): satu per satu, jadi tidak ada duplikasi item
+  function rmInstall(id) { if (!rover) return rmNo('Rover belum dirakit'); if (rmHas(id)) return rmNo('Sudah terpasang'); rmods.mask |= bitOf(id); rmRefresh(); return { ok: true }; }
+  function rmRemove(id) { if (!rover) return rmNo('Rover belum dirakit'); if (!rmHas(id)) return rmNo('Belum terpasang'); if (id === 'crate' && rmods.crate.some((v) => v > 0)) return rmNo('Kosongkan peti dulu'); rmods.mask &= ~bitOf(id); rmRefresh(); return { ok: true }; }
+  function rmPut(i, amt) { if (!rover || !rmHas('crate')) return rmNo('Peti belum terpasang'); i = Math.floor(i); if (!(i >= 0 && i <= 4)) return rmNo('Bahan tidak valid'); const n = Math.max(0, Math.min(Math.floor(amt) || 0, RM_CAP - rmods.crate[i])); if (!n) return rmNo('Peti penuh'); rmods.crate[i] += n; rmRefresh(); return { ok: true, n }; }
+  function rmGet(i, amt) { if (!rover || !rmHas('crate')) return rmNo('Peti belum terpasang'); i = Math.floor(i); if (!(i >= 0 && i <= 4)) return rmNo('Bahan tidak valid'); const n = Math.max(0, Math.min(Math.floor(amt) || 0, rmods.crate[i])); if (!n) return rmNo('Peti kosong'); rmods.crate[i] -= n; rmRefresh(); return { ok: true, n }; }
+  function rmServe(v) { const id = String(v.k).slice(3); if (id === 'put') return rmPut(+v.x, +v.z); if (id === 'get') return rmGet(+v.x, +v.z); if (!RMC.some((c) => c[0] === id)) return rmNo('Komponen tidak dikenal'); return +v.rot === 1 ? rmRemove(id) : rmInstall(id); }
+  const rmPub = () => (rover ? { f: rmods.mask, m: rmods.crate.slice() } : null);
+  function rmApplyQuiet(r) { rmods.mask = r ? (+r.mask | 0) & 63 : 0; rmods.crate = [0, 1, 2, 3, 4].map((i) => Math.max(0, Math.min(RM_CAP, Math.floor((r && r.crate && +r.crate[i]) || 0)))); }
+  function rmApply(r) { rmods.mask = r ? (+r.mask | 0) & 63 : 0; rmods.crate = [0, 1, 2, 3, 4].map((i) => Math.max(0, Math.min(RM_CAP, Math.floor((r && r.crate && +r.crate[i]) || 0)))); rmRefresh(); }
+  // ---- menu Custom Rover
+  let rvSig = '';
+  const rvNear = () => !!rover && (driving || Math.hypot(rover.x - player.obj.position.x, rover.z - player.obj.position.z) < 7 * RS);
+  function rvTick() { const n = rvNear(); $('bRv').hidden = !n; const o = driving && rmHas('o2'); $('rvO2').hidden = !o; if (o) $('rvO2').textContent = rmO2On() ? 'O2 Rover: aktif' : 'O2 Rover: standby (malam)'; if (!n && !$('rvm').hidden) $('rvm').hidden = true; else if (!$('rvm').hidden) { const sg = (rmO2On() ? 1 : 0) + '|' + build.inv().join(','); if (sg !== rvSig) { rvSig = sg; renderRvm(); } } } // gambar ulang hanya bila data berubah (agar ketukan di HP tidak terputus)
+  function openRvm() { if (!rover) return ui.toast('Rover belum dirakit'); if (!rvNear()) return ui.toast('Dekati rover dulu (atau naik rover)'); $('rvm').hidden = false; renderRvm(); }
+  function renderRvm() {
+    const inv = build.inv(), cost = (c) => c.map((v, k) => (v ? RES_S[k] + ' ' + v : '')).filter(Boolean).join(', ');
+    const comps = RMC.map(([id, n, ic, c, d]) => { const on = rmHas(id), ok = c.every((v, k) => inv[k] >= v); return `<div class="it"><div style="text-align:left"><b>${ic} ${n}</b><br><span>${on ? 'Terpasang' : 'Kosong'} · ${d}${on ? '' : '<br>Biaya: ' + cost(c)}</span></div><button data-m="${on ? 'rem' : 'inst'}" data-i="${id}" class="${!on && !ok ? 'no' : ''}">${on ? 'Lepas' : 'Pasang'}</button></div>`; }).join('');
+    const sto = rmHas('crate') ? `<p class="sub">Peti Kargo (maks ${RM_CAP} per bahan)</p><div class="blist">` + RES.map((r, k) => `<div class="it"><div style="text-align:left"><b>${r}</b><br><span>Peti ${rmods.crate[k]}/${RM_CAP} · Tas ${inv[k]}</span></div><div><button data-t="get" data-r="${k}" data-n="1">−1</button><button data-t="get" data-r="${k}" data-n="10">−10</button><button data-t="put" data-r="${k}" data-n="1">+1</button><button data-t="put" data-r="${k}" data-n="10">+10</button></div></div>`).join('') + '</div>' : '';
+    const o2 = rmHas('o2') ? `<p class="sub">Generator O2</p><div class="it"><div style="text-align:left"><b>${rmO2On() ? '🟢 Produksi aktif' : '🟠 Standby (malam)'}</b><br><span>Panel surya sendiri, tanpa listrik koloni. Aktif saat siang; oksigen mengalir ke pengemudi.</span></div></div>` : '';
+    $('rvmBody').innerHTML = '<p class="sub">Komponen (6 slot)</p><div class="blist">' + comps + '</div>' + sto + o2;
+  }
+  let rmBusy = false;
+  function rmAct(kind, a, n) {
+    if (!rover) return ui.toast('Rover belum dirakit');
+    if (!rvNear()) return ui.toast('Terlalu jauh dari rover');
+    const inv = build.inv(), guest = rmGuest(), cmp = RMC.find((c) => c[0] === a), cost = cmp && cmp[3], zero = () => [0, 0, 0, 0, 0];
+    const done = (msg, ok) => { if (!ok) SFX('err'); ui.toast(msg); renderRvm(); };
+    if (kind === 'inst' || kind === 'rem') {
+      if (kind === 'inst' && !cost.every((v, k) => inv[k] >= v)) return done(lackOf(cost, inv));
+      const okMsg = cmp[1] + (kind === 'inst' ? ' terpasang' : ' dilepas');
+      if (!guest) {
+        const r = kind === 'inst' ? rmInstall(a) : rmRemove(a); if (!r.ok) return done(r.msg);
+        build.grant(kind === 'inst' ? cost.map((v) => -v) : cost); SFX('build'); return done(okMsg, true);
+      }
+      if (rmBusy) return; rmBusy = true; if (kind === 'inst') build.grant(cost.map((v) => -v)); // guest: bahan dipotong dulu, dikembalikan bila host menolak
+      return build.hooks.rpc({ a: 'build', k: 'rm_' + a, lv: 0, x: 0, z: 0, rot: kind === 'inst' ? 0 : 1 }).then((res) => {
+        rmBusy = false; const ok = !!(res && res.ok);
+        if (kind === 'inst' && !ok && !(res && res.timeout)) build.grant(cost); // tanpa respons: tidak dikembalikan agar tidak ada duplikasi
+        if (kind === 'rem' && ok) build.grant(cost);
+        done(ok ? okMsg : (res && res.msg) || 'Gagal', ok);
+      });
+    }
+    if (kind === 'put' && inv[a] < 1) return done('Tas kehabisan ' + RES[a]);
+    const amt = kind === 'put' ? Math.min(n, inv[a]) : n;
+    if (!guest) {
+      const r = kind === 'put' ? rmPut(a, amt) : rmGet(a, amt); if (!r.ok) return done(r.msg);
+      const g = zero(); g[a] = kind === 'put' ? -r.n : r.n; build.grant(g); return done((kind === 'put' ? 'Disimpan ' : 'Diambil ') + r.n + ' ' + RES[a], true);
+    }
+    if (rmBusy) return; rmBusy = true; if (kind === 'put') { const g0 = zero(); g0[a] = -amt; build.grant(g0); } // guest: item keluar dari tas dulu, selisih dikembalikan sesuai jawaban host
+    return build.hooks.rpc({ a: 'build', k: 'rm_' + kind, lv: 0, x: a, z: amt, rot: 0 }).then((res) => {
+      rmBusy = false; const ok = !!(res && res.ok), g = zero();
+      if (kind === 'put') g[a] = ok ? amt - (res.n || 0) : (res && res.timeout ? 0 : amt); else if (ok) g[a] = res.n || 0;
+      build.grant(g); done(ok ? (kind === 'put' ? 'Disimpan ' : 'Diambil ') + (res.n || 0) + ' ' + RES[a] : (res && res.msg) || 'Gagal', ok);
+    });
+  }
+  $('rvmBody').onclick = (e) => { const d = e.target.dataset; if (!d) return; if (d.m) rmAct(d.m, d.i); else if (d.t) rmAct(d.t, +d.r, +d.n); };
+  $('rvmX').onclick = () => { $('rvm').hidden = true; }; $('rvm').onclick = (e) => { if (e.target === $('rvm')) $('rvm').hidden = true; }; $('bRv').onclick = openRvm;
+  addEventListener('keydown', (e) => { if (e.code === 'KeyV' && !e.repeat && !$('rvm').hidden) $('rvm').hidden = true; else if (e.code === 'KeyV' && !e.repeat) openRvm(); });
   function makeRover() {
     const g = new THREE.Group(), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const add = (geo, m, x, y, z, par = g) => { const me = new THREE.Mesh(geo, m); me.position.set(x, y, z); me.castShadow = true; par.add(me); return me; };
@@ -1853,6 +2050,7 @@ function initPlay(scene, player, build, colony, ui) {
     const hold = new THREE.Group(); hold.position.set(0, 0, 1.5); hold.rotation.x = 1.2; arm.add(hold);
     wheels.forEach((w) => { w.rotation.order = 'YXZ'; }); // putar roda (x) lalu belok (y)
     g.rotation.order = 'YXZ'; g.userData = { wheels, arm, hold };
+    g.userData.rm = rmParts(g); rmVis(g); // komponen Custom Rover (tersembunyi sampai dipasang)
     g.scale.setScalar(RS); // ukuran masuk akal dibanding astronaut 1,8 m
     return g;
   }
@@ -1936,12 +2134,14 @@ function initPlay(scene, player, build, colony, ui) {
       NODE[it.store.nt].drop.forEach((r, i) => { if (r) m[i] += Math.max(1, Math.round((r[0] + r[1]) / 6)); });
     });
   }
-  EXTRA.get = () => ({ hand: hand.slice(), act, rover: rover ? { x: rover.x, z: rover.z, hd: rover.hd } : null });
+  EXTRA.get = () => ({ hand: hand.slice(), act, rover: rover ? { x: rover.x, z: rover.z, hd: rover.hd } : null, rmods: { mask: rmods.mask, crate: rmods.crate.slice() } });
   EXTRA.set = (s) => {
     if (driving) { driving = false; player.unboard(); $('bBuild').textContent = 'Bangun'; }
     hand.splice(0, 3, ...(s && s.hand ? s.hand : ['shovel', 'pick', 'axe'])); act = s && s.act !== undefined ? s.act : -1; applyHeld();
+    rmApplyQuiet(s && s.rmods);
     if (s && s.rover) { if (!rover) { rover = { g: makeRover(), v: 0, y: 0 }; scene.add(rover.g); } Object.assign(rover, s.rover, { v: 0 }); placeRover(); }
     else if (rover) { scene.remove(rover.g); rover = null; }
+    rmRefresh();
   };
   build.hooks.rover = (x, z, rot) => { // dari menu build: merakit (bayar sekali) atau memindahkan rover
     if (driving) return ui.toast('Turun dari rover dulu');
@@ -1974,7 +2174,7 @@ function initPlay(scene, player, build, colony, ui) {
   function drive(dt, i) {
     const r = rover, lock = rsw.t > 0, cam = player.cam;
     camOff -= i.lx * .0035; if (!i.lx) camOff *= Math.max(0, 1 - dt * 1.2);
-    player.pitch = THREE.MathUtils.clamp(player.pitch + i.ly * .003, .08, 1.3);
+    player.pitch = THREE.MathUtils.clamp(player.pitch + i.ly * .003, -1.45, 1.45);
     const vmax = i.run ? 22 : 14, tgt = lock ? 0 : i.my * (i.my > 0 ? vmax : 5);
     r.v += (tgt - r.v) * Math.min(1, dt * (tgt === 0 ? 2.5 : 1.6));
     if (!lock && Math.abs(r.v) > .3) r.hd -= i.mx * 1.5 * dt * THREE.MathUtils.clamp(r.v / 5, -1, 1);
@@ -1983,11 +2183,9 @@ function initPlay(scene, player, build, colony, ui) {
     if (!wasB && blockedAt(r, r.x, r.z)) { r.x = ox; r.z = oz; r.v *= -.25; }
     roverFx(r, dt); placeRover();
     r.g.userData.wheels.forEach((w) => { w.rotation.x += r.v * dt / .5; });
-    player.rideStep(dt, r);
-    const cy = r.hd + Math.PI + camOff, cp = Math.cos(player.pitch), D = 10 * RS, ty = r.y + 1.8 * RS;
-    cam.position.set(r.x + Math.sin(cy) * cp * D, ty + Math.sin(player.pitch) * D, r.z + Math.cos(cy) * cp * D);
-    cam.position.y = Math.max(cam.position.y, heightAt(cam.position.x, cam.position.z) + .7);
-    cam.lookAt(r.x, ty, r.z); player.yaw = cy;
+    player.rideStep(dt, r); if (rmO2On()) colony.addO(2.5 * dt); // generator O2 rover: oksigen untuk pengemudi (panel surya sendiri, tanpa listrik koloni)
+    const cy = r.hd + Math.PI + camOff, D = 10 * RS, ty = r.y + 1.8 * RS;
+    camSmooth(player, cy, player.pitch, dt); orbitCam(cam, r.x, ty, r.z, player.cy, player.cpi, D, player, dt); player.yaw = cy;
   }
 
   // Tas
@@ -2003,11 +2201,12 @@ function initPlay(scene, player, build, colony, ui) {
   function renderRv() {
     const inv = build.inv(), ok = RCOST.every((v, i) => inv[i] >= v), cost = RCOST.map((v, i) => `${RES[i]} ${v}`).join(', ');
     rv.innerHTML = '<p class="sub">Kendaraan</p>' + (rover
-      ? '<div class="it"><div style="text-align:left"><b>Rover surya</b><br><span>Sudah dirakit. Dekati lalu tekan Aksi untuk naik.</span></div><button data-r="call">Panggil</button></div>'
+      ? '<div class="it"><div style="text-align:left"><b>Rover surya</b><br><span>Sudah dirakit. Dekati lalu tekan Aksi untuk naik.</span></div><button data-r="call">Panggil</button></div><div class="it"><div style="text-align:left"><b>Custom Rover</b><br><span>Pasang komponen, peti kargo, generator O2</span></div><button data-r="custom">Buka</button></div>'
       : `<div class="it"><div style="text-align:left"><b>Rover surya</b><br><span>Cepat, alat tambang lengkap, tenaga surya. Biaya: ${cost}</span></div><button data-r="make" class="${ok ? '' : 'no'}">Rakit</button></div>`);
   }
   rv.onclick = (e) => {
     const a = e.target.dataset && e.target.dataset.r; if (!a) return;
+    if (a === 'custom') { toggleBag(); return openRvm(); }
     if (driving) return ui.toast('Turun dari rover dulu');
     if (a === 'make') {
       if (build.hooks.guest && build.hooks.guest()) return ui.toast('Rover hanya bisa dirakit oleh host');
@@ -2063,7 +2262,7 @@ function initPlay(scene, player, build, colony, ui) {
   }
   function moveRover(x, z, hd) { if (!rover) return false; Object.assign(rover, { x, z, hd, v: 0 }); delete rover.tx; placeRover(); return true; }
   function respawn() { if (driving) dismount(); player.reset(); player.vy = 0; }
-  return { interact, driving: () => driving, drive, dismount, setDoors, resetDoors, doorsState, roverPose, setRoverRemote, moveRover, respawn, update(dt) {
+  return { interact, driving: () => driving, drive, dismount, setDoors, resetDoors, doorsState, roverPose, rmPub, rmApply, rmServe, setRoverRemote, moveRover, respawn, update(dt) {
     nodes.forEach((n) => { // suplai habis muncul lagi di tempat acak (30-150 m dari pemain, jauh dari bangunan)
       if (n.t > 0 && (n.t -= dt) <= 0) {
         const p = player.obj.position, a = Math.random() * 6.283, d = 30 + Math.random() * 120, x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d;
@@ -2104,7 +2303,7 @@ function initPlay(scene, player, build, colony, ui) {
       u.lampM.color.setHex(u.t > .5 ? 0x4aff8a : 0xff4a3a);
     });
     if ((acc += dt) > .3) {
-      acc = 0; syncDoors(); syncPower(); syncStubs(); cleanNodes(); streamNodes();
+      acc = 0; syncDoors(); syncPower(); syncStubs(); cleanNodes(); streamNodes(); rvTick(); sitesTick();
       const pp = player.obj.position, inside = shapes.some((s) => ins(s, pp.x, pp.z, 0));
       const air = inside && airShapes.some((s) => ins(s, pp.x, pp.z, 0));
       if (inside !== wasIn || air !== wasAir) { wasIn = inside; wasAir = air; colony.inside(inside, air); ui.toast(!inside ? 'Di luar modul: oksigen baju terpakai' : air ? 'Di dalam modul: oksigen baju terisi' : 'Di dalam modul: tidak ada Generator O2 aktif, oksigen baju tidak terisi'); }
@@ -2472,7 +2671,7 @@ function initNet(ui, player, scene, build, play, colony) {
     if (it.type === 'miner' && typeof s.nt === 'string' && /^[a-z]{1,10}$/.test(s.nt)) r.nt = s.nt;
     return r;
   };
-  function collectFac() { const out = new Map(); keymap.forEach((it, k) => { const r = facRec(it); if (r) out.set(k, r); }); return out; }
+  function collectFac() { const out = new Map(); keymap.forEach((it, k) => { const r = facRec(it); if (r) out.set(k, r); }); const rr = play.rmPub && play.rmPub(); if (rr) out.set('rover', rr); return out; }
   const facMap = (fac) => new Map([...fac].map(([k, r]) => [k, JSON.stringify(r)]));
 
   // ---- sisi HOST: terbitkan snapshot penuh sekali, lalu hanya selisih ----
@@ -2620,7 +2819,7 @@ function initNet(ui, player, scene, build, play, colony) {
     const id = safeId().slice(0, 24);
     return new Promise((resolve) => {
       const done = (res) => { if (!rpcWait || rpcWait.id !== id) return; clearTimeout(rpcWait.t); rpcWait = null; resolve(res); };
-      rpcWait = { id, done, t: setTimeout(() => done({ ok: false, msg: 'Host tidak merespons' }), RPC_WAIT_MS) };
+      rpcWait = { id, done, t: setTimeout(() => done({ ok: false, msg: 'Host tidak merespons', timeout: true }), RPC_WAIT_MS) };
       S.refs.bref.child('req').child(S.uid).set(Object.assign({ id, t: TS() }, req)).catch((e) => { onErr(e); done({ ok: false, msg: 'Permintaan ditolak server' }); });
     });
   }
@@ -2638,6 +2837,7 @@ function initNet(ui, player, scene, build, play, colony) {
       play.moveRover(nv.x, nv.z, nv.hd); pubRover = JSON.stringify(nv);
       return { ok: true };
     }
+    if (a === 'build' && typeof v.k === 'string' && v.k.startsWith('rm_')) return play.rmServe(v); // Custom Rover: komponen dan isi peti
     if (a === 'build') return build.remote.place(v); // tamu membangun: host menerapkan ke dunianya, lalu diterbitkan ke semua pemain
     const it = keymap.get(String(v.k));
     if (!it || !FACT.includes(it.type) || it.type !== a) return { ok: false, msg: 'Fasilitas tidak ditemukan' };
@@ -2673,7 +2873,7 @@ function initNet(ui, player, scene, build, play, colony) {
 
   // ---- sisi GUEST: muat dunia host, lalu ikuti perubahan real-time ----
   const facToStore = (r) => { const s = {}; if (typeof r.w === 'number') s.w = r.w; if (typeof r.f === 'number') s.f = r.f; if (r.m) s.m = [0, 1, 2, 3, 4].map((i) => +r.m[i] || 0); if (typeof r.nt === 'string') s.nt = r.nt; return s; };
-  const applyFac = () => facCache.forEach((r, k) => { const it = build.shared.item(k); if (it) it.store = facToStore(r); });
+  const applyFac = () => { facCache.forEach((r, k) => { const it = build.shared.item(k); if (it) it.store = facToStore(r); }); const rr = facCache.get('rover'); if (play.rmApply) play.rmApply(rr ? { mask: +rr.f || 0, crate: rr.m || [] } : null); };
   const setUpg = (u) => { Object.keys(UPG).forEach((k) => delete UPG[k]); Object.assign(UPG, u || {}); };
   function applyWorld(v) {
     build.shared.apply((v && v.items) || {});
@@ -3063,6 +3263,14 @@ const world = createWorld(scene);
     if (sec !== lastS) { lastS = sec; T.textContent = String(Math.floor(sec / 60)).padStart(2, '0') + ':' + String(sec % 60).padStart(2, '0'); B.style.width = Math.max(0, Math.min(100, (1 - s.rem / s.len) * 100)) + '%'; }
   };
   upd(); setInterval(upd, 250);
+  const ST = $('stormTag'), fmt = (v) => String(Math.floor(Math.ceil(v) / 60)).padStart(2, '0') + ':' + String(Math.ceil(v) % 60).padStart(2, '0'), say = (m) => { try { ui.toast(m); } catch (e) { /* UI belum siap */ } };
+  let stSt = 0; // 0 tenang, 1 peringatan (45 detik sebelum), 2 badai aktif
+  const updS = () => {
+    const q = world.storm(), st = q.k > 0 ? 2 : q.next > 0 && q.next < 45 ? 1 : 0;
+    ST.hidden = !st; if (st) ST.textContent = st === 2 ? '⚠ Badai debu ' + fmt(q.left) : 'Badai debu dalam ' + fmt(q.next);
+    if (st !== stSt) { if (st === 1) say('⚠ Badai debu mendekat: jarak pandang akan berkurang'); else if (st === 2) say('Badai debu melanda!'); else if (stSt === 2) say('Badai debu mereda'); stSt = st; }
+  };
+  updS(); setInterval(updS, 500);
 }
 const player = new Player(scene, camera, world.colliders);
 const input = new Input(canvas);
