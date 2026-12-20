@@ -1787,7 +1787,7 @@ function initPlay(scene, player, build, colony, ui) {
     sig = sg; doorG.clear(); portList = [];
     all.forEach((p) => {
       const joined = all.some((q) => q !== p && q.lv === p.lv && Math.abs(q.x - p.x) < .3 && Math.abs(q.z - p.z) < .3 && q.dx === -p.dx && q.dz === -p.dz);
-      const k = `${p.x}|${p.z}|${p.lv}|${p.dx}|${p.dz}`, door = !(joined && !p.dome);
+      const k = `${p.x}|${p.z}|${p.lv}|${p.dx}|${p.dz}`, door = !joined; // pintu hanya di ujung/akses keluar-masuk; sambungan antar modul (termasuk dome ke dome) terbuka tanpa pintu dan tanpa collision (key null)
       if (p.lv === 0) portList.push({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, key: door ? k : null });
       if (!door) return;
       const m = makeDoor();
