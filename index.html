@@ -769,7 +769,7 @@ class Player {
   reset() {
     this.obj.position.set(0, heightAt(0, 8), 8);
     this.obj.rotation.y = Math.PI;
-    this.yaw = 0; this.vy = 0; this.ground = true; this.fa = null; this.cy = undefined; this.coyote = 0; this.jbuf = 0;
+    this.yaw = 0; this.vy = 0; this.ground = true; this.fa = null; this.cy = undefined;
   }
   face(x, z) { const p = this.obj.position; this.fa = Math.atan2(x - p.x, z - p.z); } // menghadap target dengan halus
   emote(name, x, z) { if (x !== undefined) this.face(x, z); this.rig.s.em = { n: name, t: 0, d: EMO_DUR[name] || .8 }; }
@@ -793,43 +793,36 @@ class Player {
     this.yaw -= i.lx * .0035;
     this.pitch = THREE.MathUtils.clamp(this.pitch + i.ly * .003, -1.45, 1.45);
     const p = this.obj.position, o = this.obj.rotation, len = this.lock ? 0 : Math.hypot(i.mx, i.my), moving = len > .05, x0 = p.x, z0 = p.z, ry0 = o.y;
-    let mdx = 0, mdz = 0, mv = 0;
     if (moving) {
       const s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = Math.min(len, 1) / len;
-      mdx = (-s * i.my + c * i.mx) * k; mdz = (-c * i.my - s * i.mx) * k; // relatif arah kamera
-      mv = i.run ? 8 : 4.5;
-      if (!this.phys) { // cadangan jalur lama bila sistem physics belum terpasang
-        const ox = p.x, oz = p.z, sd = this.solid;
-        p.x = ox + mdx * mv * dt; if (sd && sd(p.x, p.z) && !sd(ox, oz)) p.x = ox;
-        p.z = oz + mdz * mv * dt; if (sd && sd(p.x, p.z) && !sd(p.x, oz)) p.z = oz;
-      }
-      let d = Math.atan2(mdx, mdz) - o.y;
+      const dx = (-s * i.my + c * i.mx) * k, dz = (-c * i.my - s * i.mx) * k; // relatif arah kamera
+      const v = i.run ? 8 : 4.5;
+      const ox = p.x, oz = p.z, nx = ox + dx * v * dt, nz = oz + dz * v * dt, sd = this.solid; // bangunan solid, per sumbu agar bisa menyusur dinding
+      p.x = nx; p.z = oz; if (sd && sd(p.x, p.z) && !sd(ox, oz)) p.x = ox;
+      p.z = nz; if (sd && sd(p.x, p.z) && !sd(p.x, oz)) p.z = oz;
+      let d = Math.atan2(dx, dz) - o.y;
       d = Math.atan2(Math.sin(d), Math.cos(d));
       o.y += d * Math.min(1, dt * 12);
-      this.phase += mv * dt * 1.4;
+      this.phase += v * dt * 1.4;
       this.fa = null; // input pemain membatalkan hadap otomatis
     } else if (this.fa !== null) { // hadap target (interaksi/menambang) dengan halus, bukan langsung berputar
       const d = wrapA(this.fa - o.y); o.y += d * Math.min(1, dt * 14);
       if (Math.abs(d) < .02) this.fa = null;
     }
-    let vyN;
-    if (this.phys) vyN = this.phys.move(this, mdx, mdz, mv, dt, i); // collision 3D: pijakan, lompat & mendarat di atas objek
-    else {
-      for (const r of this.colliders) { // tabrakan dengan batu besar
-        const ax = p.x - r.x, az = p.z - r.z, d = Math.hypot(ax, az), m = r.r + .4;
-        if (d > 0 && d < m) { p.x = r.x + (ax / d) * m; p.z = r.z + (az / d) * m; }
-      }
-      const g = heightAt(p.x, p.z);
-      this.vy -= 10 * dt;
-      if (i.jump && this.ground) this.vy = 6.5;
-      p.y += this.vy * dt;
-      vyN = this.vy;
-      this.ground = p.y <= g;
-      if (this.ground) { p.y = g; this.vy = 0; }
+    for (const r of this.colliders) { // tabrakan dengan batu besar
+      const ax = p.x - r.x, az = p.z - r.z, d = Math.hypot(ax, az), m = r.r + .4;
+      if (d > 0 && d < m) { p.x = r.x + (ax / d) * m; p.z = r.z + (az / d) * m; }
     }
     const spd = moving && dt > 1e-4 ? Math.min(Math.hypot(p.x - x0, p.z - z0) / dt, 9) : 0; // kecepatan nyata: kaki berhenti melangkah saat tertahan dinding
+    const g = heightAt(p.x, p.z);
+    this.vy -= 10 * dt;
+    if (i.jump && this.ground) this.vy = 6.5;
+    p.y += this.vy * dt;
+    const above = p.y - g, vyN = this.vy;
+    this.ground = p.y <= g;
+    if (this.ground) { p.y = g; this.vy = 0; }
 
-    animateAstro(this.rig, dt, { sp: spd, grounded: this.ground, vy: vyN, turn: dt > 1e-4 ? wrapA(o.y - ry0) / dt : 0, held: this.held, mk: this.mineK, look: this.pitch - .35 });
+    animateAstro(this.rig, dt, { sp: spd, grounded: above < .14 && vyN < 2, vy: vyN, turn: dt > 1e-4 ? wrapA(o.y - ry0) / dt : 0, held: this.held, mk: this.mineK, look: this.pitch - .35 });
 
     const D = 5.2, ty = p.y + 1.45, cam = this.cam; // kamera orbit 360 derajat, halus
     camSmooth(this, this.yaw, this.pitch, dt); this.rig.root.visible = orbitCam(cam, p.x, ty, p.z, this.cy, this.cpi, D, this, dt) > .8; // karakter disembunyikan hanya bila kamera nyaris masuk kepala
@@ -1627,7 +1620,7 @@ function initPlay(scene, player, build, colony, ui) {
     for (let a = -4; a <= 4; a++) for (let b = -4; b <= 4; b++) {
       const cx = cx0 + a, cz = cz0 + b, k = cx + ',' + cz; if (sites.has(k) || sNone.has(k)) continue;
       const d = siteAt(cx, cz); if (!d) { sNone.add(k); continue; }
-      const { g, beam } = buildSite(d), col = { x: d.x, z: d.z, r: d.type === 'lab' ? 2.4 : d.type === 'crash' ? 1.4 : 1.1, top: heightAt(d.x, d.z) + (d.type === 'lab' ? 2.3 : d.type === 'crash' ? 1.35 : 4.2) };
+      const { g, beam } = buildSite(d), col = { x: d.x, z: d.z, r: d.type === 'lab' ? 2.4 : d.type === 'crash' ? 1.4 : 1.1 };
       nodeG.add(g); world.colliders.push(col); sites.set(k, Object.assign({}, d, { cx, cz, g, beam, col, pulse: 0 }));
     }
   }
@@ -1681,174 +1674,8 @@ function initPlay(scene, player, build, colony, ui) {
   function solid(x, z) {
     if (rects.some((r) => Math.abs(x - r.x) < r.hx + .35 && Math.abs(z - r.z) < r.hz + .35)) return true;
     if (shapes.some((s) => ins(s, x, z, E)) && !shapes.some((s) => ins(s, x, z, -E)))
-      return !portList.some((q) => q.lv === 0 && Math.abs((x - q.x) * q.dx + (z - q.z) * q.dz) < .8 && Math.abs((x - q.x) * q.dz - (z - q.z) * q.dx) < 1.1 && gapOpen(q));
+      return !portList.some((q) => Math.abs((x - q.x) * q.dx + (z - q.z) * q.dz) < .8 && Math.abs((x - q.x) * q.dz - (z - q.z) * q.dx) < 1.1 && gapOpen(q));
     return false;
-  }
-
-  // ===== Physics karakter: collision 3D, pijakan, lompat & mendarat =====
-  // Klasifikasi objek: solid (menghalangi), walkable (permukaan atas bisa dipijak), decoration (tanpa collision).
-  // Objek rendah (<= STEP) otomatis dilangkahi; objek lebih tinggi harus dilompati (lompat maks ~2,1 m).
-  const PR = .35, PH = 1.8, STEP = .55, SNAP = .5, GRAV = 10, JUMPV = 6.5, VMAX = 20;
-  const PHYS_CLASS = { cable: 'deco', opipe: 'deco', wpipe: 'deco', door: 'deco', comm: 'solid', beacon: 'solid', alamp: 'solid' };
-  const PHYS_TOP = { green: .45, miner: .43 }; // permukaan pijakan khusus (planter greenhouse & alas mesin tambang; daun/menara tidak dihitung)
-  const NODE_R = { rock: .75, dune: 1.0, junk: .6 }, NODE_TOP = { rock: .95, dune: .5, junk: .85 };
-  let physCols = [], physGrid = new Map();
-  const CELL = 4, gkey = (a, b) => a + ',' + b;
-  function specBox(s) { // kotak pembatas dari parts: jejak dari part rendah, tinggi dari part tertinggi (efek cahaya diabaikan)
-    let hx = 0, hz = 0, top = 0, base = 1e9;
-    for (const q of s.parts) { if (q[6] === 'POOL' || q[6] === 'HALO') continue; const b = q[4] - q[1] / 2, t = q[4] + q[1] / 2; if (b < 1 || t <= 2.2) { hx = Math.max(hx, Math.abs(q[3]) + q[0] / 2); hz = Math.max(hz, Math.abs(q[5]) + q[2] / 2); } top = Math.max(top, t); base = Math.min(base, b); }
-    if (!hx) { const q = s.parts[0]; hx = q[0] / 2; hz = q[2] / 2; }
-    return { hx, hz, top, base: Math.max(base, 0) };
-  }
-  function surfTop(c, x, z) { // tinggi permukaan atap modul melengkung di titik (x,z); -1e9 bila di luar jejak
-    const [lx, lz] = rotv(x - c.cx, z - c.cz, (4 - c.rot) & 3);
-    if (c.mk === 'dome') { const d = Math.hypot(lx, lz); return d <= c.R ? c.base + FL + HT + c.hs * Math.sqrt(c.R * c.R - d * d) : -1e9; }
-    if (c.mk === 'hall') return Math.abs(lx) <= RT && Math.abs(lz) <= c.L / 2 ? c.base + FL + SY * Math.sqrt(Math.max(RT * RT - lx * lx, 0)) : -1e9;
-    let t = -1e9; const d = Math.hypot(lx, lz); // joint: kubah tengah + lengan lorong
-    if (d <= RT) t = c.base + FL + SY * Math.sqrt(RT * RT - d * d);
-    for (const [dx, dz] of c.ds) { const u = lz * dx - lx * dz, v = lx * dx + lz * dz - 1.5; if (Math.abs(u) <= RT && Math.abs(v) <= 1.5) t = Math.max(t, c.base + FL + SY * Math.sqrt(Math.max(RT * RT - u * u, 0))); }
-    return t;
-  }
-  function stairTop(c, x, z) { const [lx, lz] = rotv(x - c.x, z - c.z, (4 - c.rot) & 3); if (Math.abs(lx) > 1 || Math.abs(lz) > 1) return -1e9; const i = Math.min(4, Math.max(0, Math.floor((lz + 1) / .4))); return c.base + (i + 1) * .5; }
-  function colAABB(c) {
-    if (c.t === 'ring') { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const s of c.sh) { const ex = s.c ? s.r : s.hx, ez = s.c ? s.r : s.hz; x0 = Math.min(x0, s.x - ex); x1 = Math.max(x1, s.x + ex); z0 = Math.min(z0, s.z - ez); z1 = Math.max(z1, s.z + ez); } return [x0, z0, x1, z1]; }
-    if (c.t === 'stairs') return [c.x - 1.2, c.z - 1.2, c.x + 1.2, c.z + 1.2];
-    return [c.x - c.hx, c.z - c.hz, c.x + c.hx, c.z + c.hz];
-  }
-  function buildGrid() { // broadphase grid 4 m: per frame hanya collider di sekitar pemain yang diperiksa
-    physGrid = new Map();
-    for (const c of physCols) { const a = colAABB(c); const x0 = Math.floor(a[0] / CELL), x1 = Math.floor(a[2] / CELL), z0 = Math.floor(a[1] / CELL), z1 = Math.floor(a[3] / CELL); for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const k = gkey(i, j); (physGrid.get(k) || physGrid.set(k, []).get(k)).push(c); } }
-  }
-  function nearCols(x, z, rad) {
-    const out = [], seen = new Set();
-    const x0 = Math.floor((x - rad) / CELL), x1 = Math.floor((x + rad) / CELL), z0 = Math.floor((z - rad) / CELL), z1 = Math.floor((z + rad) / CELL);
-    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) { const l = physGrid.get(gkey(i, j)); if (l) for (const c of l) if (!seen.has(c)) { seen.add(c); out.push(c); } }
-    return out;
-  }
-  const boxPen = (c, x, z) => { const dx = Math.abs(x - c.x) - c.hx, dz = Math.abs(z - c.z) - c.hz; if (dx > PR || dz > PR) return 0; if (dx > 0 || dz > 0) { const d = Math.hypot(Math.max(dx, 0), Math.max(dz, 0)); return d < PR ? PR - d : 0; } return PR + Math.min(-dx, -dz); };
-  const circPen = (cx, cz, r, x, z) => { const d = Math.hypot(x - cx, z - cz); return d < r + PR ? r + PR - d : 0; };
-  const doorGapAt = (x, z, lv) => portList.some((q) => q.lv === lv && Math.abs((x - q.x) * q.dx + (z - q.z) * q.dz) < .8 && Math.abs((x - q.x) * q.dz - (z - q.z) * q.dx) < 1.1 && gapOpen(q));
-  function surfEdge(c, s, x, z) { // tinggi permukaan atap di tepi badan pemain yang menghadap modul (agar badan tidak menembus dinding melengkung)
-    let px = x, pz = z;
-    if (s.c) { const dx = x - s.x, dz = z - s.z, d = Math.hypot(dx, dz); if (d > 1e-4) { const de = Math.max(d - PR, 0); px = s.x + dx / d * de; pz = s.z + dz / d * de; } }
-    else { const qx = Math.max(s.x - s.hx, Math.min(x, s.x + s.hx)), qz = Math.max(s.z - s.hz, Math.min(z, s.z + s.hz)); const dx = qx - x, dz = qz - z, d = Math.hypot(dx, dz); if (d > 1e-4) { const k = Math.min(PR, d) / d; px = x + dx * k; pz = z + dz * k; } }
-    const t = surfTop(c, px, pz);
-    return t > -1e8 ? t : c.base + FL + HT; // di luar jejak atap: dinding tegak setinggi lorong
-  }
-  function ringPen(c, x, z, feetY, grounded, vy) { // dinding modul: pita tepi footprint, lolos hanya di celah pintu terbuka atau bila kaki sudah di atas permukaan atap
-    let pen = 0;
-    for (const s of c.sh) {
-      if (!(ins(s, x, z, E) && !ins(s, x, z, -E))) continue;
-      if (doorGapAt(x, z, c.lv)) return 0;
-      const surf = surfEdge(c, s, x, z);
-      if (feetY >= surf - .02) continue; // di atas atap
-      if (grounded && surf - feetY <= STEP) continue; // bisa melangkah naik lereng
-      if (!grounded && vy <= 0 && feetY >= surf - .35) continue; // sedang mendarat di lereng
-      let d;
-      if (s.c) d = E - Math.abs(Math.hypot(x - s.x, z - s.z) - s.r);
-      else { const qx = Math.abs(x - s.x) - s.hx, qz = Math.abs(z - s.z) - s.hz; const sd = Math.hypot(Math.max(qx, 0), Math.max(qz, 0)) + Math.min(Math.max(qx, qz), 0); d = E - Math.abs(sd); }
-      pen = Math.max(pen, Math.max(d, .02));
-    }
-    return pen;
-  }
-  function penAt(x, z, feetY, grounded, vy, cols) { // kedalaman penetrasi horizontal terbesar di titik ini (0 = bebas)
-    let pen = 0;
-    for (const c of cols) {
-      if (c.t === 'box') {
-        if (c.sup) continue;
-        if (feetY >= c.top - .02) continue; // berdiri di atasnya
-        if (feetY + PH <= c.base + .02) continue; // sepenuhnya di bawah objek (mis. di bawah atap)
-        if (grounded && c.walk && c.top - feetY <= STEP) continue; // bisa melangkah naik
-        pen = Math.max(pen, boxPen(c, x, z));
-      } else if (c.t === 'ring') pen = Math.max(pen, ringPen(c, x, z, feetY, grounded, vy));
-      else if (c.t === 'stairs') { const st = stairTop(c, x, z); if (st > -1e8 && feetY < st - .02 && st - feetY > STEP) pen = Math.max(pen, .2); } // sisi tangga yang tinggi menghalangi; anak tangga rendah dilangkahi
-    }
-    for (const r of world.colliders) { const top = r.top !== undefined ? r.top : heightAt(r.x, r.z) + 1; if (feetY >= top - .02) continue; if (grounded && top - feetY <= STEP) continue; pen = Math.max(pen, circPen(r.x, r.z, r.r, x, z)); } // situs terbengkalai
-    for (const n of nodes) { if (n.hp <= 0) continue; const dx = x - n.x, dz = z - n.z; if (dx * dx + dz * dz > 9) continue; const top = n.o.position.y + NODE_TOP[n.type]; if (feetY >= top - .02) continue; if (grounded && top - feetY <= STEP) continue; pen = Math.max(pen, circPen(n.x, n.z, NODE_R[n.type], x, z)); } // batu/gundukan/puing resource
-    return pen;
-  }
-  function supportAt(x, z, prevFeetY, grounded, cols) { // permukaan pijakan tertinggi yang sah di titik ini
-    let sup = heightAt(x, z);
-    const lim = prevFeetY + (grounded ? STEP : .05);
-    for (const c of cols) {
-      if (c.t === 'box') { if (c.walk && Math.abs(x - c.x) <= c.hx + .12 && Math.abs(z - c.z) <= c.hz + .12 && c.top <= lim) sup = Math.max(sup, c.top); }
-      else if (c.t === 'stairs') { const st = stairTop(c, x, z); if (st <= lim) sup = Math.max(sup, st); }
-      else if (c.t === 'ring') {
-        if (c.sh.some((s) => ins(s, x, z, -.02))) sup = Math.max(sup, c.base + FL); // lantai modul
-        const st = surfTop(c, x, z); if (st <= lim + (grounded ? 0 : .3)) sup = Math.max(sup, st); // atap melengkung (toleransi mendarat di lereng)
-      }
-    }
-    for (const r of world.colliders) { const top = r.top !== undefined ? r.top : heightAt(r.x, r.z) + 1; if (Math.hypot(x - r.x, z - r.z) <= r.r + .1 && top <= lim) sup = Math.max(sup, top); }
-    for (const n of nodes) { if (n.hp <= 0) continue; const dx = x - n.x, dz = z - n.z; if (dx * dx + dz * dz > 4) continue; const top = n.o.position.y + NODE_TOP[n.type]; if (Math.hypot(dx, dz) <= NODE_R[n.type] + .1 && top <= lim) sup = Math.max(sup, top); }
-    return sup;
-  }
-  function ceilAt(x, z, prevFeetY, feetY, cols) { // kepala membentur sisi bawah objek melayang (atap/lantai atas)
-    let y = feetY;
-    for (const c of cols) { if (c.t !== 'box' || c.base <= prevFeetY + .5) continue; if (Math.abs(x - c.x) <= c.hx + PR && Math.abs(z - c.z) <= c.hz + PR && prevFeetY + PH <= c.base + .02 && y + PH > c.base) y = Math.min(y, c.base - PH); }
-    return y;
-  }
-  function depen(pl, cols) { // dorong keluar bila karakter terlanjur tumpang tindih (objek dipasang menimpa pemain, dsb.) agar tidak tersangkut
-    const p = pl.obj.position;
-    for (let it = 0; it < 3; it++) {
-      let bx = 0, bz = 0, bd = 0;
-      const consider = (px, pz, d) => { if (d > bd) { bd = d; bx = px; bz = pz; } };
-      for (const c of cols) {
-        if (c.t === 'box') {
-          if (c.sup || p.y >= c.top - .02 || p.y + PH <= c.base + .02) continue;
-          if (pl.ground && c.walk && c.top - p.y <= STEP) continue;
-          const d = boxPen(c, p.x, p.z); if (!d) continue;
-          const qx = Math.max(c.x - c.hx, Math.min(p.x, c.x + c.hx)), qz = Math.max(c.z - c.hz, Math.min(p.z, c.z + c.hz));
-          const ax = p.x - qx, az = p.z - qz, l = Math.hypot(ax, az);
-          if (l > 1e-4) consider(ax / l * d, az / l * d, d);
-          else { const ex = c.hx + PR - Math.abs(p.x - c.x), ez = c.hz + PR - Math.abs(p.z - c.z); if (ex < ez) consider(p.x < c.x ? -ex : ex, 0, d); else consider(0, p.z < c.z ? -ez : ez, d); }
-        } else if (c.t === 'ring') {
-          const d = ringPen(c, p.x, p.z, p.y, pl.ground, pl.vy); if (!d) continue;
-          for (const s of c.sh) {
-            if (!(ins(s, p.x, p.z, E) && !ins(s, p.x, p.z, -E))) continue;
-            if (s.c) { const dx = p.x - s.x, dz = p.z - s.z, l = Math.hypot(dx, dz) || 1, dir = l < s.r ? -1 : 1; consider(dx / l * dir * d, dz / l * dir * d, d); }
-            else { const qx = Math.abs(p.x - s.x) - s.hx, qz = Math.abs(p.z - s.z) - s.hz; if (qx > qz) consider(p.x < s.x ? -d : d, 0, d); else consider(0, p.z < s.z ? -d : d, d); }
-          }
-        }
-      }
-      for (const r of world.colliders) { const top = r.top !== undefined ? r.top : heightAt(r.x, r.z) + 1; if (p.y >= top - .02) continue; const d = circPen(r.x, r.z, r.r, p.x, p.z); if (!d) continue; const ax = p.x - r.x, az = p.z - r.z, l = Math.hypot(ax, az) || 1; consider(ax / l * d, az / l * d, d); }
-      for (const nd of nodes) { if (nd.hp <= 0) continue; const top = nd.o.position.y + NODE_TOP[nd.type]; if (p.y >= top - .02) continue; const d = circPen(nd.x, nd.z, NODE_R[nd.type], p.x, p.z); if (!d) continue; const ax = p.x - nd.x, az = p.z - nd.z, l = Math.hypot(ax, az) || 1; consider(ax / l * d, az / l * d, d); }
-      if (!bd) break;
-      const l = Math.hypot(bx, bz); if (l > 0) { const cap = Math.min(l, .5); p.x += bx / l * cap; p.z += bz / l * cap; }
-    }
-  }
-  function physMove(pl, dx, dz, v, dt, i) {
-    const p = pl.obj.position;
-    if (i.jump) pl.jbuf = .12; else pl.jbuf = Math.max(0, pl.jbuf - dt); // jump buffer: tekan lompat sesaat sebelum mendarat tetap dihitung
-    if (pl.ground) pl.coyote = .1; else pl.coyote = Math.max(0, pl.coyote - dt); // coyote time: masih bisa lompat sesaat sesudah meninggalkan tepi
-    const dist = Math.hypot(dx, dz) * v * dt;
-    const n = Math.max(1, Math.min(10, Math.ceil(Math.max(dist, Math.abs(pl.vy) * dt) / .18))); // substep: tidak menembus objek tipis/permukaan saat FPS rendah
-    const sdt = dt / n;
-    let vyN = pl.vy;
-    for (let s = 0; s < n; s++) {
-      const cols = nearCols(p.x, p.z, 2.2);
-      if (pl.jbuf > 0 && (pl.ground || pl.coyote > 0)) { pl.vy = JUMPV; pl.ground = false; pl.jbuf = 0; pl.coyote = 0; }
-      pl.vy = Math.max(pl.vy - GRAV * sdt, -VMAX);
-      if (dx || dz) { // gerak horizontal per sumbu; sumbu ditahan hanya bila penetrasi membesar (bisa menyusur dinding & lolos bila terjebak)
-        const pen0 = penAt(p.x, p.z, p.y, pl.ground, pl.vy, cols);
-        const nx = p.x + dx * v * sdt;
-        if (penAt(nx, p.z, p.y, pl.ground, pl.vy, cols) <= pen0 + 1e-4) p.x = nx;
-        const pen1 = penAt(p.x, p.z, p.y, pl.ground, pl.vy, cols);
-        const nz = p.z + dz * v * sdt;
-        if (penAt(p.x, nz, p.y, pl.ground, pl.vy, cols) <= pen1 + 1e-4) p.z = nz;
-      }
-      const prevY = p.y;
-      p.y += pl.vy * sdt;
-      if (pl.vy > 0) { const cy = ceilAt(p.x, p.z, prevY, p.y, cols); if (cy < p.y) { p.y = cy; pl.vy = 0; } }
-      vyN = pl.vy;
-      const sup = supportAt(p.x, p.z, prevY, pl.ground, cols);
-      if (pl.vy <= 0 && p.y <= sup + .001) { p.y = sup; pl.vy = 0; pl.ground = true; } // mendarat di permukaan pijakan
-      else if (pl.ground && sup >= p.y - SNAP) { p.y = sup; pl.vy = 0; } // tetap menapak: naik tangga/lereng & turun landai tanpa melayang
-      else if (p.y < sup) { p.y = sup; if (pl.vy < 0) pl.vy = 0; pl.ground = pl.vy === 0; } // tanah/lereng lebih tinggi dari kaki
-      else pl.ground = false; // meninggalkan tepi: mulai jatuh
-      if (pl.ground) pl.coyote = .1;
-      depen(pl, cols);
-    }
-    return vyN;
   }
   // Jaringan listrik: kabel yang tersambung ke panel surya (maks 1,5 m dari ujung kabel) diberi area hijau
   const powerG = new THREE.Group(), pwMat = new THREE.MeshBasicMaterial({ color: 0x3dff7a, transparent: true, opacity: .4, depthWrite: false }), pwGeo = new THREE.BoxGeometry(2, .05, 1.3);
@@ -1917,30 +1744,16 @@ function initPlay(scene, player, build, colony, ui) {
     build.items.forEach((it) => { if (it.spec.kind === 'mod') portsOf(it.spec, it.x, it.z, it.rot).forEach((p) => all.push(Object.assign(p, { lv: it.lv, dome: it.type.startsWith('dome') }))); });
     const s2 = build.items.map((it) => `${it.id}|${it.x}|${it.z}|${it.rot}|${it.lv}`).join();
     if (s2 !== sig2) {
-      sig2 = s2; shapes = []; rects = []; physCols = [];
+      sig2 = s2; shapes = []; rects = [];
       build.items.forEach((it) => {
-        const s = it.spec, r = it.rot % 2, base = it.lv * LV;
-        if (it.lv === 0) { // bentuk 2D lama untuk rover & pemeriksaan lain (tidak berubah)
-          if (s.kind === 'mod') shapes.push(...shapesOf(s, it.x, it.z, it.rot));
-          else if (s.kind === 'edge') { if (['wall', 'window', 'glass'].includes(it.type)) rects.push({ x: it.x, z: it.z, hx: r ? .1 : 1, hz: r ? 1 : .1 }); }
-          else if (s.kind === 'free') { const q = s.parts[0]; rects.push({ x: it.x, z: it.z, hx: (r ? q[2] : q[0]) / 2, hz: (r ? q[0] : q[2]) / 2 }); }
-          else if (it.type === 'airlock') rects.push({ x: it.x, z: it.z, hx: 1, hz: 1 });
-          else if (it.type === 'pillar') rects.push({ x: it.x, z: it.z, hx: .15, hz: .15 });
-        }
-        // collider physics 3D (semua level): solid menghalangi, walkable bisa dipijak, decoration dilewati
-        if (s.kind === 'mod') physCols.push({ t: 'ring', sh: shapesOf(s, it.x, it.z, it.rot), cx: it.x, cz: it.z, rot: it.rot, base, mk: s.shape[0], R: s.shape[1], hs: s.shape[2], L: s.shape[1], ds: s.shape[1], lv: it.lv, walk: true });
-        else if (s.kind === 'edge') { if (['wall', 'window', 'glass'].includes(it.type)) physCols.push({ t: 'box', x: it.x, z: it.z, hx: r ? .1 : 1, hz: r ? 1 : .1, base, top: base + 2.5, walk: true }); }
-        else if (s.kind === 'cell') {
-          if (it.type === 'floor') physCols.push({ t: 'box', x: it.x, z: it.z, hx: 1, hz: 1, base, top: base + .2, walk: true, sup: 1 });
-          else if (it.type === 'roof') physCols.push({ t: 'box', x: it.x, z: it.z, hx: 1, hz: 1, base: base + 2.3, top: base + 2.5, walk: true, sup: 1 });
-          else if (it.type === 'stairs') physCols.push({ t: 'stairs', x: it.x, z: it.z, rot: it.rot, base, walk: true });
-          else if (it.type === 'airlock') physCols.push({ t: 'box', x: it.x, z: it.z, hx: 1, hz: 1, base, top: base + 2.5, walk: true });
-        } else if (s.kind === 'free' || s.kind === 'node') {
-          const cls = PHYS_CLASS[it.type];
-          if (cls !== 'deco') { const b = specBox(s); physCols.push({ t: 'box', x: it.x, z: it.z, hx: r ? b.hz : b.hx, hz: r ? b.hx : b.hz, base: base + b.base, top: base + (PHYS_TOP[it.type] !== undefined ? PHYS_TOP[it.type] : b.top), walk: cls !== 'solid' }); }
-        }
+        const s = it.spec, r = it.rot % 2;
+        if (it.lv !== 0) return;
+        if (s.kind === 'mod') shapes.push(...shapesOf(s, it.x, it.z, it.rot));
+        else if (s.kind === 'edge') { if (['wall', 'window', 'glass'].includes(it.type)) rects.push({ x: it.x, z: it.z, hx: r ? .1 : 1, hz: r ? 1 : .1 }); }
+        else if (s.kind === 'free') { const q = s.parts[0]; rects.push({ x: it.x, z: it.z, hx: (r ? q[2] : q[0]) / 2, hz: (r ? q[0] : q[2]) / 2 }); }
+        else if (it.type === 'airlock') rects.push({ x: it.x, z: it.z, hx: 1, hz: 1 });
+        else if (it.type === 'pillar') rects.push({ x: it.x, z: it.z, hx: .15, hz: .15 });
       });
-      buildGrid();
     }
     const sg = all.map((p) => `${p.x}|${p.z}|${p.lv}|${p.dx}${p.dz}${p.dome ? 'd' : ''}`).join();
     if (sg === sig) return;
@@ -1948,7 +1761,7 @@ function initPlay(scene, player, build, colony, ui) {
     all.forEach((p) => {
       const joined = all.some((q) => q !== p && q.lv === p.lv && Math.abs(q.x - p.x) < .3 && Math.abs(q.z - p.z) < .3 && q.dx === -p.dx && q.dz === -p.dz);
       const k = `${p.x}|${p.z}|${p.lv}|${p.dx}|${p.dz}`, door = !(joined && !p.dome);
-      portList.push({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, lv: p.lv, key: door ? k : null });
+      if (p.lv === 0) portList.push({ x: p.x, z: p.z, dx: p.dx, dz: p.dz, key: door ? k : null });
       if (!door) return;
       const m = makeDoor();
       m.position.set(p.x, p.lv * LV + FL, p.z); m.rotation.y = Math.atan2(p.dx, p.dz);
@@ -2435,12 +2248,12 @@ function initPlay(scene, player, build, colony, ui) {
   }
   $('wbX').onclick = () => { $('wb').hidden = true; };
 
-  streamNodes(); player.solid = solid; player.phys = { move: physMove };
+  streamNodes(); player.solid = solid;
   // ===== dunia bersama: pintu, rover, kebangkitan =====
   function setDoors(map) { dmap.forEach((k, d) => doors.set(k, !!map[d])); pendDoor.clear(); for (const d of Object.keys(map)) if (!dmap.has(d)) pendDoor.set(d, !!map[d]); }
   function resetDoors() { // dunia aktif berganti (masuk/keluar room): buang sisa pintu, bentuk solid, dan titik suplai dunia sebelumnya
     doors.clear(); dmap.clear(); pendDoor.clear(); sig = '';
-    doorG.clear(); portList = []; shapes = []; rects = []; physCols = []; physGrid = new Map(); sig2 = ''; // doorG dikosongkan langsung: dunia pribadi tanpa pintu punya signature '' sehingga syncDoors berhenti lebih awal dan pintu Host lama tidak ikut terhapus
+    doorG.clear(); portList = []; shapes = []; rects = []; sig2 = ''; // doorG dikosongkan langsung: dunia pribadi tanpa pintu punya signature '' sehingga syncDoors berhenti lebih awal dan pintu Host lama tidak ikut terhapus
     nodes.forEach((n) => nodeG.remove(n.o)); nodes.length = 0; loaded.clear(); streamNodes(); cleanNodes(); // titik suplai di dekat mesin tambang Host (yang sempat dihapus) dimuat ulang dari seed dunia pribadi
   }
   function doorsState() { const o = {}; doors.forEach((v, k) => { if (v) o[dkey(k)] = true; }); return o; }
